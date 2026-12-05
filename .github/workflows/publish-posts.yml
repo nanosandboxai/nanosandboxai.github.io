@@ -45,19 +45,6 @@ jobs:
       - name: Validate posts
         run: node scripts/validate-posts.mjs
 
-      - name: X credential fingerprints
-        env:
-          X_CLIENT_ID: ${{ vars.X_CLIENT_ID }}
-          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
-          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
-          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
-          X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
-        run: |
-          for name in X_CLIENT_ID X_CLIENT_SECRET X_ACCESS_TOKEN X_REFRESH_TOKEN X_BEARER_TOKEN; do
-            eval "value=\$$name"
-            printf '%s len=%s sha=%s\n' "$name" "${#value}" "$(printf %s "$value" | shasum -a 256 | cut -d' ' -f1)"
-          done
-
       - name: Publish
         env:
           PLATFORM_FILTER: ${{ github.event.inputs.platforms || 'x' }}

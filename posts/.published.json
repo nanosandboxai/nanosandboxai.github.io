@@ -30,14 +30,6 @@
         "status": "already-posted",
         "published_at": "2026-11-27T00:00:00Z"
       }
-    },
-    "zz-live-test.md": {
-      "x": {
-        "status": "published",
-        "id": "2129281817249497512",
-        "url": "https://x.com/i/status/2129281817249497512",
-        "published_at": "2026-12-05T18:28:40.148Z"
-      }
     }
   }
 }
