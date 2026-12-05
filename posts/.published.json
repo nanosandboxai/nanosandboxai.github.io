@@ -30,6 +30,13 @@
         "status": "already-posted",
         "published_at": "2026-11-27T00:00:00Z"
       }
+    },
+    "zz-live-test.md": {
+      "x": {
+        "status": "failed",
+        "error": "Error: X post failed 403: {\"title\":\"Unsupported Authentication\",\"detail\":\"Authenticating with OAuth 2.0 Application-Only is forbidden for this endpoint.  Supported authentication types are [OAuth 1.0a User Context, OAuth 2.0 User Context].\",\"type\":\"https://api.twitter.com/2/problems/unsupported-auth",
+        "failed_at": "2026-12-05T18:25:29.776Z"
+      }
     }
   }
 }
