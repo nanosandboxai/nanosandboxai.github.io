@@ -5,8 +5,8 @@ Usage: python3 check_article.py <article.md>
 
 Exit 1 on any FAIL, 0 otherwise.
 
-The article lives in this site repo (content/articles/, drafts/); diagrams live
-in public/diagrams/. The site is found from this script's location.
+The article lives in this site repo (content/articles/); diagrams live in
+public/diagrams/. The site is found from this script's location.
 """
 import os
 import importlib.util

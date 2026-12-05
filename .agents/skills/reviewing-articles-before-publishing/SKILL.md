@@ -12,10 +12,10 @@ An article is ready only when the automated check passes **and** the human-judge
 ## 1. Run the check
 
 ```bash
-python3 .agents/skills/reviewing-articles-before-publishing/scripts/check_article.py drafts/<slug>.md
+python3 .agents/skills/reviewing-articles-before-publishing/scripts/check_article.py content/articles/<slug>.md
 ```
 
-Run it from this site repo. Article content and drafts are local in `content/articles/` and `drafts/`; diagrams are in `public/diagrams/`.
+Run it from this site repo. Article content is local in `content/articles/`; diagrams are in `public/diagrams/`.
 
 It fails (exit 1) on:
 - missing or invalid frontmatter, a placeholder `date` (`XX`, `TBD`), a description over 200 characters
@@ -43,7 +43,7 @@ It warns on reading ease below 50, average sentence length over 20, and a missin
 
 1. Set `date` to the real publish day.
 2. Commit any diagrams to this repo first; they must reach `main` before the article does.
-3. Move (not copy) the file to `content/articles/<slug>.md`, delete any preview copy, and merge it to this repo's `main`.
+3. Keep the file in `content/articles/<slug>.md` and merge it to this repo's `main`.
 4. Run the site deploy (push to `main` here, or run the Deploy workflow) and open `/articles/<slug>`.
 5. Write the companion post with `writing-launch-posts`.
 

@@ -10,7 +10,6 @@ catalog freshness) live in `../AGENTS.md` and still apply.
 |---|---|---|
 | Docs pages | this repo | `content/docs/<section>/<page>.md` |
 | Articles, coming-soon | this repo | `content/articles/<slug>.md`, `content/coming-soon/` |
-| Article plans and drafts | this repo | `drafts/` (never built) |
 | Social posts | this repo | `posts/`: X is automated from prepared posts; LinkedIn is manual |
 | Diagrams | this repo | `public/diagrams/<name>.html` |
 | Agent and skill catalogs | nanosandboxai/agents-registry (`../agents-registry`) | generated into `.generated/` at build time |

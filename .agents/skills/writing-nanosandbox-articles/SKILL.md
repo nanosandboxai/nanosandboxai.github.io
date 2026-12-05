@@ -1,6 +1,6 @@
 ---
 name: writing-nanosandbox-articles
-description: Use when asked to write, plan, draft, update or publish an article, release post, deep dive or announcement for nanosandbox.ai, or when touching article content in this repo (content/articles/, drafts/).
+description: Use when asked to write, plan, draft, update or publish an article, release post, deep dive or announcement for nanosandbox.ai, or when touching article content in this repo (content/articles/).
 ---
 
 # Writing nanosandbox.ai Articles
@@ -18,11 +18,9 @@ Everything lives in this site repo (**nanosandboxai.github.io**). Article conten
 | # | Stage | Skill | Output |
 |---|---|---|---|
 | 1 | Gather facts | `researching-release-facts` | Facts table with sources |
-| 2 | Plan | this skill | `drafts/<slug>-plan.md` from `templates/article-plan.md` |
-| 3 | Draft | `writing-plain-language` | `drafts/<slug>.md` from `templates/article-skeleton.md` |
 | 4 | Diagrams (optional) | `embedding-archify-diagrams` | `public/diagrams/<slug>-*.html` + `archify` blocks |
 | 5 | Review | `reviewing-articles-before-publishing` | `check_article.py` passes |
-| 6 | Publish + post | `writing-launch-posts` | file moved to `content/articles/`; post drafted in `drafts/`, moved to `posts/` on release day |
+| 6 | Publish + post | `writing-launch-posts` | file moved to `content/articles/`; post moved to `posts/` on release day |
 
 Do the stages in order. Stop and ask the user when the plan has open questions (release date, title, positioning); record their answers in the plan's **Decisions** table.
 
@@ -30,7 +28,6 @@ Do the stages in order. Stop and ask the user when the plan has open questions (
 
 | Path | Read by the site build? | Use for |
 |---|---|---|
-| `drafts/` | No | Plans and drafts |
 | `content/articles/` | Yes: every `.md` in this repo's `main` is published | Finished articles only |
 | `content/coming-soon/` | Yes | Roadmap entries |
 | `posts/` | **Treat as live: X publishes from here; LinkedIn is manual** | Companion posts, moved in on release day only |
@@ -58,7 +55,6 @@ The body starts with `# <title>`, an italic one-to-three-sentence lede, then `--
 
 | Mistake | Fix |
 |---|---|
-| Writing a draft straight into `content/articles/` | Draft in `drafts/`; it is never built |
 | Keeping notes as `<!-- HTML comments -->` | The renderer shows them as text. Keep notes in the plan file |
 | Repeating the earlier articles | Link `/articles/<slug>`; spend words on what is new |
 | Comparing with other tools in a release post | Keep release posts release-focused unless the user asks |

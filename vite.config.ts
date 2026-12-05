@@ -9,9 +9,6 @@ const GENERATED_DATA_DIR = path.resolve(__dirname, '.generated/data')
 const MCP_REGISTRY_OUTPUT = path.resolve(GENERATED_DATA_DIR, 'mcp-registry.json')
 const PUBLIC_SKILLS_API = 'https://openskills.space/api/skills'
 const PUBLIC_SKILLS_OUTPUT = path.resolve(GENERATED_DATA_DIR, 'skills-public.json')
-const LOCAL_SKILLS_INDEX = path.resolve(__dirname, '../agents-registry/index.json')
-const LOCAL_SKILLS_FALLBACK = path.resolve(__dirname, 'local-skills/index.json')
-const LOCAL_SKILLS_OUTPUT = path.resolve(GENERATED_DATA_DIR, 'skills-local.json')
 const AGENTS_REGISTRY_DIR = path.resolve(__dirname, '../agents-registry')
 const PRODUCT_REGISTRIES_DIR = path.resolve(__dirname, process.env.NANOSB_REGISTRIES_DIR ?? '../nanosandbox/registries')
 const AGENTS_OUTPUT = path.resolve(GENERATED_DATA_DIR, 'agents-registry.json')
@@ -99,14 +96,7 @@ interface PublicSkillEntry {
   owner?: string
 }
 
-interface LocalSkillsIndex {
-  skills?: Array<{
-    name?: string
-    description?: string
-    tags?: string[]
-    path?: string
-  }>
-}
+
 
 function mcpRegistryPlugin(): Plugin {
   return {
@@ -230,28 +220,6 @@ function skillsRegistryPlugin(): Plugin {
         await ensureJsonFile(PUBLIC_SKILLS_OUTPUT, [])
       }
 
-      try {
-        let localIndexRaw: string
-        try {
-          localIndexRaw = await fs.readFile(LOCAL_SKILLS_INDEX, 'utf8')
-        } catch {
-          localIndexRaw = await fs.readFile(LOCAL_SKILLS_FALLBACK, 'utf8')
-        }
-        const localIndex = JSON.parse(localIndexRaw) as LocalSkillsIndex
-        const localSkills = (localIndex.skills ?? []).map((skill) => ({
-          name: skill.name ?? '',
-          description: skill.description ?? '',
-          tags: skill.tags ?? [],
-          path: skill.path ?? '',
-        }))
-
-        await fs.writeFile(LOCAL_SKILLS_OUTPUT, JSON.stringify(localSkills, null, 2))
-        console.log(`[skills-registry] Loaded ${localSkills.length} local skills`)
-      } catch (err) {
-        console.warn('[skills-registry] Failed to load local skills, build continues with cached data:', err)
-      } finally {
-        await ensureJsonFile(LOCAL_SKILLS_OUTPUT, [])
-      }
     },
   }
 }

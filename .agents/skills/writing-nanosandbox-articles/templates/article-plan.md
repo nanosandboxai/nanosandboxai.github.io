@@ -1,6 +1,6 @@
 # Article plan: <working title>
 
-> Lives in drafts/ (this repo). Not published.
+> Optional planning template. Not published.
 
 ## 1. Goal
 

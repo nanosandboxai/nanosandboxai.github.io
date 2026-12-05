@@ -11,8 +11,8 @@ Every published article gets one companion post file with a LinkedIn version and
 
 Posts live in this site repo (`posts/`). X is published by GitHub Actions from prepared posts; LinkedIn remains manual. Each X post is tracked in `posts/.published.json`. A dry run is available through workflow dispatch. So:
 
-- Write the post in `drafts/announce-<slug>.md` first.
-- Move it to `posts/` only on release day, after the article is live at its URL, and only when the user says to post.
+- Prepare the post only when the article is ready to publish.
+- Add it to `posts/` only on release day, after the article is live at its URL, and only when the user says to post.
 
 ## File format
 
@@ -62,7 +62,6 @@ The `<!-- linkedin -->` and `<!-- x -->` markers are how the posting tool splits
 
 | Mistake | Fix |
 |---|---|
-| Writing the post straight into `posts/` | Draft in `drafts/`; a push to `posts/` can post it immediately |
 | Writing the post before the article URL exists | Publish the article first and open the URL |
 | Restating the whole article | One hook, one reason, one link |
 | X version over 280 characters | Count with the full URL |

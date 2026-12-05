@@ -3,7 +3,6 @@ import PageHero from '@/app/components/page-hero'
 import { MobileDetailPanel } from '../components/mobile-detail-panel'
 import agentsRegistry from '@data/agents-registry.json'
 import mcpData from '@data/mcp-registry.json'
-import localSkillsData from '@data/skills-local.json'
 import publicSkillsData from '@data/skills-public.json'
 import { resolveSandboxEnv, gooseModelValue } from '@/app/lib/agent-env.mjs'
 
@@ -14,13 +13,6 @@ interface McpServer {
   version: string
   websiteUrl: string | null
   repositoryUrl: string | null
-}
-
-interface LocalSkill {
-  name: string
-  description: string
-  tags: string[]
-  path: string
 }
 
 interface PublicSkill {
@@ -60,7 +52,6 @@ interface AgentRegistryData {
 
 const registry = agentsRegistry as AgentRegistryData
 const mcpServers = mcpData as McpServer[]
-const registrySkills = localSkillsData as LocalSkill[]
 const publicSkills = publicSkillsData as PublicSkill[]
 
 // Provider/env resolution lives in the shared module `@/app/lib/agent-env.mjs`.
@@ -97,7 +88,6 @@ function buildEnvBlock(
 
 // Combine all skills for selection
 const allAvailableSkills = [
-  ...registrySkills.map((s) => ({ name: s.name, description: s.description, tags: s.tags, source: 'registry' as const })),
   ...publicSkills.map((s) => ({ name: s.name, description: s.description, tags: s.tags, source: 'public' as const })),
 ]
 
@@ -442,11 +432,7 @@ export default function AgentsPage() {
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-[var(--text-heading)] font-bold truncate">{skill.name}</span>
-                      <span className={`text-[10px] flex-shrink-0 px-1 border ${
-                        skill.source === 'registry'
-                          ? 'text-[#ff6b6b] border-[#ff6b6b]/30'
-                          : 'text-[var(--text-muted)] border-[var(--border-secondary)]'
-                      }`}>
+                      <span className="text-[10px] flex-shrink-0 px-1 border text-[var(--text-muted)] border-[var(--border-secondary)]">
                         {skill.source}
                       </span>
                     </div>
