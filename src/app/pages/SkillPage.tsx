@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback } from 'react'
+import PageHero from '@/app/components/page-hero'
 import { MobileDetailPanel } from '../components/mobile-detail-panel'
 import publicSkillsData from '@data/skills-public.json'
-import localSkillsData from '@data/skills-local.json'
 
 interface PublicSkill {
   id: string
@@ -13,38 +13,20 @@ interface PublicSkill {
   owner: string
 }
 
-interface LocalSkill {
-  name: string
-  description: string
-  tags: string[]
-  path: string
-}
-
 interface UnifiedSkill {
   id: string
   name: string
   description: string
   tags: string[]
-  source: 'public' | 'registry'
+  source: 'public'
   category: string
   sourceUrl: string | null
   owner: string
 }
 
 const publicSkills = publicSkillsData as PublicSkill[]
-const localSkills = localSkillsData as LocalSkill[]
 
 const allSkills: UnifiedSkill[] = [
-  ...localSkills.map((s) => ({
-    id: `local-${s.name}`,
-    name: s.name,
-    description: s.description,
-    tags: s.tags,
-    source: 'registry' as const,
-    category: '',
-    sourceUrl: null,
-    owner: '',
-  })),
   ...publicSkills.map((s) => ({
     id: s.id,
     name: s.name,
@@ -59,7 +41,7 @@ const allSkills: UnifiedSkill[] = [
 
 const allCategories = Array.from(new Set(publicSkills.map((s) => s.category).filter(Boolean))).sort()
 
-type SourceFilter = 'all' | 'public' | 'registry'
+type SourceFilter = 'all' | 'public'
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false)
@@ -112,12 +94,17 @@ export default function SkillPage() {
 
   return (
     <div>
-      <div className="mb-6 font-mono">
-        <h1 className="text-2xl font-bold text-[var(--accent)] mb-2">Skills</h1>
-        <p className="text-[var(--text-tertiary)] text-sm">
-          {allSkills.length} skills available — {publicSkills.length} public, {localSkills.length} from registry.
-        </p>
-      </div>
+      <PageHero
+        command="nanosb skills list"
+        title="Teach the agent new tricks,"
+        accent="not new permissions."
+        description={
+          <p>
+            {allSkills.length} skills available from the verified public registry. A skill
+            changes what the agent knows, never what it can reach.
+          </p>
+        }
+      />
 
       {/* Search and filters */}
       <div className="mb-4 space-y-3">
@@ -133,7 +120,7 @@ export default function SkillPage() {
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {(['all', 'public', 'registry'] as const).map((f) => (
+          {(['all', 'public'] as const).map((f) => (
             <button
               key={f}
               onClick={() => setSourceFilter(f)}
