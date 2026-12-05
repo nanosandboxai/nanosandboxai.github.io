@@ -1,25 +1,34 @@
 {
   "version": 1,
   "posts": {
-    "v0.3.0-01-announce.md": {
+    "announce-sandboxing-article.md": {
+      "linkedin": {
+        "status": "skipped",
+        "reason": "pre-existing"
+      },
       "x": {
-        "status": "failed",
-        "error": "Error: X post failed 403: {\"title\":\"Unsupported Authentication\",\"detail\":\"Authenticating with OAuth 2.0 Application-Only is forbidden for this endpoint.  Supported authentication types are [OAuth 1.0a User Context, OAuth 2.0 User Context].\",\"type\":\"https://api.twitter.com/2/problems/unsupported-auth",
-        "failed_at": "2026-12-05T17:50:38.851Z"
+        "status": "skipped",
+        "reason": "pre-existing"
+      }
+    },
+    "v0.3.0-01-announce.md": {
+      "linkedin": {
+        "status": "already-posted",
+        "published_at": "2026-11-27T00:00:00Z"
+      },
+      "x": {
+        "status": "already-posted",
+        "published_at": "2026-11-27T00:00:00Z"
       }
     },
     "v0.3.0-02-sdks.md": {
+      "linkedin": {
+        "status": "already-posted",
+        "published_at": "2026-11-27T00:00:00Z"
+      },
       "x": {
-        "status": "failed",
-        "error": "Error: X post failed 403: {\"title\":\"Unsupported Authentication\",\"detail\":\"Authenticating with OAuth 2.0 Application-Only is forbidden for this endpoint.  Supported authentication types are [OAuth 1.0a User Context, OAuth 2.0 User Context].\",\"type\":\"https://api.twitter.com/2/problems/unsupported-auth",
-        "failed_at": "2026-12-05T17:50:38.953Z"
-      }
-    },
-    "v0.3.0-03-agents-lifecycle.md": {
-      "x": {
-        "status": "failed",
-        "error": "Error: X post failed 403: {\"title\":\"Unsupported Authentication\",\"detail\":\"Authenticating with OAuth 2.0 Application-Only is forbidden for this endpoint.  Supported authentication types are [OAuth 1.0a User Context, OAuth 2.0 User Context].\",\"type\":\"https://api.twitter.com/2/problems/unsupported-auth",
-        "failed_at": "2026-12-05T17:50:39.065Z"
+        "status": "already-posted",
+        "published_at": "2026-11-27T00:00:00Z"
       }
     }
   }
