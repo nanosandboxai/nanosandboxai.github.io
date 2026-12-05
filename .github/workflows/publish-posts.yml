@@ -2,7 +2,7 @@ name: Publish posts
 
 on:
   push:
-    branches: [main, docs/v0.3.0]
+    branches: [main, release/0.3.0]
     paths:
       - "posts/**"
   workflow_dispatch:
