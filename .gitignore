@@ -9,6 +9,10 @@ Cargo.lock
 *.swo
 *~
 
+tmp
+
+design-sketches/
+
 
 dist/
 .env

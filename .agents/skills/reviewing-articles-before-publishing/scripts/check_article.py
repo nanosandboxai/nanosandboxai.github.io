@@ -5,10 +5,8 @@ Usage: python3 check_article.py <article.md>
 
 Exit 1 on any FAIL, 0 otherwise.
 
-The article lives in the nanosandboxai/articles repo (articles/, drafts/); the
-site and its diagrams live in nanosandboxai.github.io (public/diagrams/). The
-site is found from this script's location; the articles repo is
-NS_ARTICLES_DIR, or ../articles next to the site.
+The article lives in this site repo (content/articles/, drafts/); diagrams live
+in public/diagrams/. The site is found from this script's location.
 """
 import os
 import importlib.util
@@ -23,9 +21,9 @@ SITE = HERE.parents[4]  # <site>/.agents/skills/<skill>/scripts/check_article.py
 
 
 def articles_root() -> pathlib.Path:
-    root = pathlib.Path(os.environ.get("NS_ARTICLES_DIR", SITE.parent / "articles")).resolve()
-    if not (root / "articles").is_dir():
-        sys.exit(f"check_article: articles repo not found at {root} (set NS_ARTICLES_DIR)")
+    root = pathlib.Path(os.environ.get("NS_ARTICLES_DIR", SITE)).resolve()
+    if not (root / "content/articles").is_dir():
+        sys.exit(f"check_article: article content not found at {root}/content/articles")
     return root
 
 

@@ -9,15 +9,15 @@ catalog freshness) live in `../AGENTS.md` and still apply.
 | Content | Repo | Path |
 |---|---|---|
 | Docs pages | this repo | `content/docs/<section>/<page>.md` |
-| Articles, coming-soon | nanosandboxai/articles (checked out as `../articles`) | `articles/`, `coming-soon/` |
-| Article plans and drafts | nanosandboxai/articles | `drafts/` (never built) |
-| Social posts | nanosandboxai/articles | `posts/`: treat a push there as posted to LinkedIn and X |
+| Articles, coming-soon | this repo | `content/articles/<slug>.md`, `content/coming-soon/` |
+| Article plans and drafts | this repo | `drafts/` (never built) |
+| Social posts | this repo | `posts/`: X is automated from prepared posts; LinkedIn is manual |
 | Diagrams | this repo | `public/diagrams/<name>.html` |
 | Agent and skill catalogs | nanosandboxai/agents-registry (`../agents-registry`) | generated into `.generated/` at build time |
 
 The deploy (`.github/workflows/deploy.yml`) runs on push to `main` only. It builds this repo
-with the `main` branches of `articles` and `agents-registry`, so anything merged to those
-`main` branches goes live on the next deploy.
+with the `main` branch of `agents-registry`; article content is local, so anything merged to
+this repo goes live on the next deploy.
 
 ## Skills
 
@@ -33,8 +33,8 @@ interpreter (`python3 path/to/script.py`), from this repo's root.
 | `researching-release-facts` | An article needs facts about a release, feature, SDK, agent or platform; a claim is marked [verify] |
 | `writing-plain-language` | Drafting or editing article prose for non-experts; checking reading ease |
 | `embedding-archify-diagrams` | An article or doc needs a diagram; working in `public/diagrams/` |
-| `reviewing-articles-before-publishing` | Before moving a draft to `../articles/articles/`, committing or publishing |
-| `writing-launch-posts` | Announcing an article or release on LinkedIn or X (`../articles/posts/`) |
+| `reviewing-articles-before-publishing` | Before moving a draft to `content/articles/`, committing or publishing |
+| `writing-launch-posts` | Announcing an article or release on LinkedIn or X (`posts/`) |
 | `writing-nanosandbox-docs` | Adding, editing or reviewing a page in `content/docs/` (reader layout: title, outline, prev/next, callouts) |
 | `archify` | Generating Archify diagrams (vendored tool; used by `embedding-archify-diagrams`) |
 

@@ -1,6 +1,6 @@
 ---
 name: reviewing-articles-before-publishing
-description: Use when a nanosandbox.ai draft is about to move into articles/ of the nanosandboxai/articles repo, be committed or be published, or when asked whether an article is ready, correct or complete.
+description: Use when a nanosandbox.ai draft is about to move into content/articles/ of this site repo, be committed or be published, or when asked whether an article is ready, correct or complete.
 ---
 
 # Reviewing Articles Before Publishing
@@ -12,10 +12,10 @@ An article is ready only when the automated check passes **and** the human-judge
 ## 1. Run the check
 
 ```bash
-python3 .agents/skills/reviewing-articles-before-publishing/scripts/check_article.py ../articles/drafts/<slug>.md
+python3 .agents/skills/reviewing-articles-before-publishing/scripts/check_article.py drafts/<slug>.md
 ```
 
-Run it from this site repo. It finds the articles repo at `../articles` (override with `NS_ARTICLES_DIR`) and the diagrams in this repo's `public/diagrams/`.
+Run it from this site repo. Article content and drafts are local in `content/articles/` and `drafts/`; diagrams are in `public/diagrams/`.
 
 It fails (exit 1) on:
 - missing or invalid frontmatter, a placeholder `date` (`XX`, `TBD`), a description over 200 characters
@@ -43,7 +43,7 @@ It warns on reading ease below 50, average sentence length over 20, and a missin
 
 1. Set `date` to the real publish day.
 2. Commit any diagrams to this repo first; they must reach `main` before the article does.
-3. Move (not copy) the file to `../articles/articles/<slug>.md`, delete any preview copy, and merge it to the articles repo's `main`.
+3. Move (not copy) the file to `content/articles/<slug>.md`, delete any preview copy, and merge it to this repo's `main`.
 4. Run the site deploy (push to `main` here, or run the Deploy workflow) and open `/articles/<slug>`.
 5. Write the companion post with `writing-launch-posts`.
 
@@ -52,5 +52,5 @@ It warns on reading ease below 50, average sentence length over 20, and a missin
 | Mistake | Fix |
 |---|---|
 | Reporting "ready" because the script passed | The script cannot know whether commands work or facts are current |
-| Leaving a preview copy in `../articles/articles/` | It is live on the next deploy once pushed; delete it |
+| Leaving a preview copy in `content/articles/` | It is live on the next deploy once pushed; delete it |
 | Article merged before its diagrams | The embed shows nothing; ship `public/diagrams/` to this repo's `main` first |

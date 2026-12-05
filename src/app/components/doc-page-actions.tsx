@@ -35,5 +35,5 @@ export function getArticleIssueUrl(title: string): string {
     labels: 'content',
     body: `Issue with article: ${title}\n\n---\nPlease describe the issue:`,
   })
-  return `https://github.com/nanosandboxai/articles/issues/new?${params.toString()}`
+  return `https://github.com/nanosandboxai/nanosandboxai.github.io/issues/new?${params.toString()}`
 }

@@ -23,13 +23,6 @@ jobs:
         with:
           path: web
 
-      - name: Checkout articles
-        uses: actions/checkout@v4
-        with:
-          repository: nanosandboxai/articles
-          ref: main
-          path: articles
-
       - name: Checkout nanosandbox
         uses: actions/checkout@v4
         with:
@@ -55,7 +48,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: web/.generated/data
-          key: ${{ runner.os }}-generated-data-${{ steps.cache-date.outputs.date }}-${{ hashFiles('web/vite.config.ts', 'web/content/docs/**', 'articles/**', 'nanosandbox/registries/**', 'web/local-skills/**') }}
+          key: ${{ runner.os }}-generated-data-${{ steps.cache-date.outputs.date }}-${{ hashFiles('web/vite.config.ts', 'web/content/docs/**', 'web/content/articles/**', 'web/content/coming-soon/**', 'nanosandbox/registries/**', 'web/local-skills/**') }}
           restore-keys: |
             ${{ runner.os }}-generated-data-${{ steps.cache-date.outputs.date }}-
             ${{ runner.os }}-generated-data-

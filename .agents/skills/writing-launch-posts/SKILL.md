@@ -1,6 +1,6 @@
 ---
 name: writing-launch-posts
-description: Use when announcing a published nanosandbox.ai article or release on LinkedIn or X, or when creating or editing files in posts/ of the nanosandboxai/articles repo.
+description: Use when announcing a published nanosandbox.ai article or release on LinkedIn or X, or when creating or editing files in posts/ of this site repo.
 ---
 
 # Writing Launch Posts
@@ -9,14 +9,14 @@ description: Use when announcing a published nanosandbox.ai article or release o
 
 Every published article gets one companion post file with a LinkedIn version and an X version.
 
-Posts live in the **nanosandboxai/articles** repo (`../articles/posts/`). **Treat any file pushed there as posted to LinkedIn and X for real**: CI publishes each post exactly once, tracked in `posts/.published.json`, with no dry run. So:
+Posts live in this site repo (`posts/`). X is published by GitHub Actions from prepared posts; LinkedIn remains manual. Each X post is tracked in `posts/.published.json`. A dry run is available through workflow dispatch. So:
 
-- Write the post in `../articles/drafts/announce-<slug>.md` first.
-- Move it to `../articles/posts/` only on release day, after the article is live at its URL, and only when the user says to post.
+- Write the post in `drafts/announce-<slug>.md` first.
+- Move it to `posts/` only on release day, after the article is live at its URL, and only when the user says to post.
 
 ## File format
 
-`../articles/posts/announce-<article-slug>.md`:
+`posts/announce-<article-slug>.md`:
 
 ```markdown
 ---

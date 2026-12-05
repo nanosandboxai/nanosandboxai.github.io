@@ -1,6 +1,6 @@
 # Article plan: <working title>
 
-> Lives in ../articles/drafts/ (nanosandboxai/articles repo). Not published.
+> Lives in drafts/ (this repo). Not published.
 
 ## 1. Goal
 

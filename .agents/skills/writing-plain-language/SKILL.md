@@ -39,7 +39,7 @@ Avoid: revolutionary, game-changing, seamless, blazing, cutting-edge, effortless
 ## Check the draft
 
 ```bash
-python3 .agents/skills/writing-plain-language/scripts/readability.py ../articles/drafts/<slug>.md
+python3 .agents/skills/writing-plain-language/scripts/readability.py drafts/<slug>.md
 ```
 
 It reports words, average sentence length, Flesch reading ease, the longest sentences and any hype words. Fix the longest sentences first: splitting four or five usually lifts the score by several points.
