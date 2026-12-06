@@ -30,6 +30,14 @@
         "status": "already-posted",
         "published_at": "2026-11-27T00:00:00Z"
       }
+    },
+    "v0.3.0-03-agents-lifecycle.md": {
+      "x": {
+        "status": "published",
+        "id": "2129662229129592894",
+        "url": "https://x.com/i/status/2129662229129592894",
+        "published_at": "2026-12-06T19:40:17.445Z"
+      }
     }
   }
 }
