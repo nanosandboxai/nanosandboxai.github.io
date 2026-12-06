@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
+    "postbuild": "node scripts/generate-route-indexes.mjs",
     "dev": "vite"
   },
   "dependencies": {
