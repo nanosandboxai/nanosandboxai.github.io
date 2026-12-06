@@ -3,6 +3,7 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -22,20 +23,27 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: web
+          fetch-depth: 0
 
-      - name: Checkout articles
+      - name: Verify release tag is on a release branch
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: web
+        run: |
+          git fetch --no-tags origin '+refs/heads/release/*:refs/remotes/origin/release/*'
+          git branch -r --contains "$GITHUB_SHA" | grep -q 'origin/release/' || {
+            echo "Release tag ${{ github.ref_name }} is not on a release branch"
+            exit 1
+          }
+
+      - name: Checkout nanosandbox
         uses: actions/checkout@v4
         with:
-          repository: nanosandboxai/articles
-          ref: main
-          path: articles
-
-      - name: Checkout agents-registry
-        uses: actions/checkout@v4
-        with:
-          repository: nanosandboxai/agents-registry
-          ref: main
-          path: agents-registry
+          repository: nanosandboxai/nanosandbox
+          ref: release/0.3.0
+          path: nanosandbox
+          sparse-checkout: |
+            registries/models
+            registries/mcps
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -52,7 +60,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: web/.generated/data
-          key: ${{ runner.os }}-generated-data-${{ steps.cache-date.outputs.date }}-${{ hashFiles('web/vite.config.ts', 'web/content/docs/**', 'articles/**', 'agents-registry/**') }}
+          key: ${{ runner.os }}-generated-data-${{ steps.cache-date.outputs.date }}-${{ hashFiles('web/vite.config.ts', 'web/content/docs/**', 'web/content/articles/**', 'web/content/coming-soon/**', 'nanosandbox/registries/**') }}
           restore-keys: |
             ${{ runner.os }}-generated-data-${{ steps.cache-date.outputs.date }}-
             ${{ runner.os }}-generated-data-
@@ -87,3 +95,54 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  publish:
+    needs: deploy
+    runs-on: ubuntu-latest
+    environment: social-publish
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout posts
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_type == 'tag' && 'release/0.3.0' || github.ref_name }}
+          token: ${{ secrets.SOCIAL_BOT_TOKEN || github.token }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate posts
+        run: node scripts/validate-posts.mjs
+
+      - name: Verify article is live
+        run: |
+          curl -fsS --retry 12 --retry-delay 5 --retry-all-errors \
+            https://nanosandbox.ai/articles/every-language-every-agent-v0-3-0 >/dev/null
+
+      - name: Publish posts
+        env:
+          PLATFORM_FILTER: x
+          SOCIAL_DRY_RUN: "false"
+          SOCIAL_PUBLISH_ENABLED: ${{ vars.SOCIAL_PUBLISH_ENABLED || 'true' }}
+          SOCIAL_MAX_POST_AGE_DAYS: ${{ vars.SOCIAL_MAX_POST_AGE_DAYS || '30' }}
+          X_API_BASE: ${{ vars.X_API_BASE || 'https://api.x.com' }}
+          X_CLIENT_ID: ${{ vars.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
+          SOCIAL_BOT_TOKEN: ${{ secrets.SOCIAL_BOT_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.SOCIAL_BOT_TOKEN || github.token }}
+        run: node scripts/publish-posts.mjs
+
+      - name: Commit published state
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add posts/.published.json
+          git diff --cached --quiet || git commit -m "chore(posts): record published posts [skip ci]"
+          git push
