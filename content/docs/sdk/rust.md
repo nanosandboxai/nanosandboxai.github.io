@@ -97,4 +97,7 @@ match sandbox.exec("echo", &["hi"]) {
 
 - [Runtime provisioning and environment variables](./runtime.md)
 - [Full Rust API reference](https://github.com/nanosandboxai/nanosandbox/blob/main/sdk/rust/README.md)
-- Speaks `nanosb-protocol` v1.0.0; covered by the 40-scenario conformance suite.
+- Speaks `nanosb-protocol` v1.0.0, and negotiates the additive v1.1.0 so the
+  helper can advertise the `docker` / `docker_bridge` capabilities
+  (`client.supports(protocol::Capability::Docker)`); covered by the 40-scenario
+  conformance suite.
