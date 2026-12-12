@@ -25,6 +25,12 @@ The bundle installs five components:
 | **exec-agent**      | In-guest exec agent for running commands inside the VM          |
 | **entitlements.plist** | macOS hypervisor entitlement used when re-signing the helper |
 
+A bundle whose libkrunfw was built with the Docker netfilter overlay also ships
+`libs/libkrunfw.docker-netfilter`, a marker that enables Docker bridge
+networking (see [Docker in the microVM](../architecture/docker-in-microvm.md#netfilter-firmware)).
+The provisioner removes any marker left by a previous install before it unpacks
+the new bundle.
+
 ## Version pinning
 
 The runtime version is pinned to the SDK's release version — the runtime that

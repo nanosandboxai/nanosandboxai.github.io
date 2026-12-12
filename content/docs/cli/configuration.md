@@ -78,6 +78,7 @@ The `defaults` section sets baseline values applied to every sandbox unless over
 | `model` | string | Model to use (enforced at config load against the built-in catalog; extendable via `~/.nanosandbox/models.json`) |
 | `claude` | object | Claude-specific settings (`theme`) |
 | `workspace` | object | Host project sharing: `mode` (`isolated`/`shared`) and `fresh_rootfs` |
+| `docker` | object | Docker daemon inside the microVM (see [docker](#docker)) |
 | `workdir` | string | Guest working directory (default: the guest home) |
 | `agent_config` | map | Inline agent-native config files (see [`agent_config`](#agent_config)) |
 
@@ -131,6 +132,16 @@ sandboxes:
       scope: <scope>
       ports: [<mapping>, ...]
       dns: [<server>, ...]
+    docker:
+      enabled: <bool>
+      runtime: dockerd
+      storage_driver: <overlay2|vfs>
+      data_size_bytes: <bytes>
+      network: <host|bridge>
+      daemon_json: { ... }
+      preload_images: [<image>, ...]
+      rootless: false
+      socket: <path>
     mounts:
       - host: <path>
         container: <path>
@@ -202,7 +213,7 @@ When both `type` and `model` are set, the model is enforced at config load again
 
 `sandbox.yml` is validated strictly before any microVM is created. Unknown or
 misspelled fields are rejected at every level (`defaults`, each sandbox, `mcp`
-servers, `network`, `mounts`, `project`, `claude`, `workspace`) with a clear
+servers, `network`, `docker`, `mounts`, `project`, `claude`, `workspace`) with a clear
 error such as `unknown field 'interactivee', expected one of ...`. Unknown
 `skills` are also rejected when an agents registry is available
 (`skill 'foo' not found in agents registry`); if no registry is found, skill
@@ -336,6 +347,95 @@ mounts:
 | `type` | string | `bind` | Mount type: `bind`, `virtiofs`, or `tmpfs` (`tmpfs` ignores `host`) |
 
 Per-sandbox mounts **replace** defaults mounts entirely (no merge).
+
+### docker
+
+Run a Docker daemon (`dockerd`) inside the sandbox's microVM. Docker is off
+unless `enabled: true`. The image must contain `dockerd`, for example an
+`<agent>-docker` image. See [Docker in the microVM](../architecture/docker-in-microvm.md)
+for how it works.
+
+```yaml
+sandboxes:
+  claude:
+    type: claude
+    image: ghcr.io/nanosandboxai/nanosandbox/claude-docker:latest
+    docker:
+      enabled: true
+      storage_driver: overlay2
+      data_size_bytes: 21474836480   # 20 GiB, sparse
+      network: host
+      daemon_json:
+        log-driver: json-file
+      preload_images: ["alpine:3.20"]
+```
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `enabled` | boolean | `false` | Start `dockerd` in the VM |
+| `runtime` | string | `dockerd` | Only `dockerd` is supported; `podman` and `containerd` are rejected |
+| `storage_driver` | string | `overlay2` | `overlay2` or `vfs`; `fuse-overlayfs` is rejected |
+| `data_size_bytes` | integer | `21474836480` (20 GiB) | Size of the sparse ext4 data disk mounted at `/var/lib/docker`. Minimum `1073741824` (1 GiB); `0` is rejected |
+| `network` | string | `host` | `host` (Tier 1) or `bridge` (Tier 2); `none` is rejected |
+| `daemon_json` | map | `{}` | Extra `/etc/docker/daemon.json` keys, limited to an allowlist (below) |
+| `preload_images` | list | `[]` | Images pulled once the daemon is ready |
+| `rootless` | boolean | `false` | `true` is rejected: rootless Docker is not supported |
+| `socket` | string | `/var/run/docker.sock` | Daemon socket path in the guest (rules below) |
+
+**Merge.** A per-sandbox `docker` block **replaces** the `defaults` block
+entirely; there is no field-level merge. Fields you omit take the defaults in
+the table above, not the values from `defaults.docker`. `data_size_bytes: 0`
+is rejected even in a disabled block.
+
+**Validation.** Unknown keys and unknown enum values (for example
+`network: overlay`) fail when `sandbox.yml` is parsed. The rules below apply
+only when `enabled: true`. A disabled block is never validated and has no
+effect.
+
+- `data_size_bytes` must be at least 1 GiB. The disk is sparse: host space is
+  not reserved up front, and nanosb only warns when free space is lower. Raising
+  the size grows the disk on the next create; it never shrinks.
+- `socket` must be an absolute path under `/run/` or `/var/run/` (the guest's
+  per-boot tmpfs). It is checked per path segment: no empty segment (`//`), no
+  `..` segment (a name such as `foo..sock` is fine), a non-empty file name, and
+  no whitespace.
+- `network: bridge` additionally needs `network.enabled: true`, gvproxy, and a
+  libkrunfw built with the Docker netfilter overlay. These are checked when the
+  sandbox is created, not at parse time. See
+  [Netfilter firmware](../architecture/docker-in-microvm.md#netfilter-firmware).
+- `daemon_json` accepts only these keys: `log-driver`, `log-level`, `log-opts`,
+  `registry-mirrors`, `insecure-registries`, `dns`, `dns-opts`, `dns-search`,
+  `mtu`, `default-address-pools`, `max-concurrent-downloads`,
+  `max-concurrent-uploads`, `max-download-attempts`, `shutdown-timeout`,
+  `default-ulimits`, `labels`, `features`, `live-restore`. Keys that would widen
+  or subvert isolation (`bridge`, `bip`, `fixed-cidr`, `fixed-cidr-v6`,
+  `iptables`, `ip6tables`, `ip-forward`, `ip-masq`, `data-root`,
+  `storage-driver`, `hosts`, `tls`, `tlsverify`, `tlscacert`, `tlscert`,
+  `tlskey`, `authorization-plugins`, `default-runtime`, `runtimes`, `exec-opts`,
+  `seccomp-profile`, `apparmor-profile`, `selinux-enabled`, `userland-proxy`,
+  `userns-remap`, `experimental`) are rejected, and so is any other key.
+- `registry-mirrors` and `insecure-registries` must be arrays of strings, and
+  no entry may embed credentials (`scheme://user:pass@host`).
+- `preload_images` entries must be non-empty, must not be URLs (`://`), and must
+  not embed credentials (`user:pass@...`).
+
+**Networking.** With `network: host` (Tier 1) there is no default bridge. Run
+containers with `docker run --network host ...` and build with
+`docker build --network host ...`. With `network: bridge` (Tier 2) Docker uses
+its default `docker0` bridge.
+
+**Registry credentials.** `sandbox.yml` has no registry credential field. Credentials
+for the in-VM daemon come from `SandboxSpec.registry[]` entries (SDKs,
+`nanosb supervise --spec`). See
+[Registry authentication](../architecture/docker-in-microvm.md#registry-authentication).
+
+**Environment.** With Docker enabled, the guest gets
+`DOCKER_HOST=unix://<socket>`. When registry credentials are delivered, it also
+gets `DOCKER_CONFIG=/run/nanosb/docker`.
+
+**Disk quota.** The data disk lives in the sandbox directory, so what Docker
+writes counts toward the sandbox's `disk` quota. See
+[Resource Management](../architecture/resource-management.md#docker-data-disk).
 
 ### mcp
 

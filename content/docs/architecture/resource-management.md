@@ -74,7 +74,33 @@ nanosb run --cpus 4 --memory 8192 --disk 20480 --max-pids 1024 codex
   built-in default of 512.
 - **`disk`** — the supervisor samples the sandbox state directory **and** its
   rootfs bundle every 30 seconds and stops the VM when the total exceeds the
-  quota. A `disk: 0` sandbox is only bounded by the host free-disk floor (below).
+  quota. It counts allocated bytes, not apparent file sizes, so sparse files
+  count only what has been written. A `disk: 0` sandbox is only bounded by the
+  host free-disk floor (below).
+
+### Docker data disk
+
+With [Docker enabled](./docker-in-microvm.md), `docker.data_size_bytes`
+(default 20 GiB, minimum 1 GiB) sets the size of a sparse disk image,
+`docker-data.img`, in the sandbox directory. It is mounted in the guest at
+`/var/lib/docker`.
+
+- **Not reserved up front.** The image is sparse. When free space on the sandbox
+  directory's filesystem is below `data_size_bytes`, nanosb logs a warning but
+  still starts the sandbox: oversubscription is intended.
+- **Counts toward `disk`.** The image lives in the sandbox directory, so the
+  per-sandbox quota (`disk` / `NANOSB_SANDBOX_DISK_MB`) covers it. Only what
+  `dockerd` has written counts: images, containers, build cache and volumes.
+  The 20 GiB apparent size does not trip the quota. Exceeding the quota stops
+  the VM like any other write, so size `disk` for Docker's working set, or leave
+  it unlimited.
+- **Bounds Docker.** `data_size_bytes` caps Docker's storage inside the guest,
+  so a runaway image or layer cannot fill the guest root disk. CPU, memory and
+  PID limits apply to Docker like any other guest process; there is no separate
+  Docker quota.
+- **Grows, never shrinks.** A larger `data_size_bytes` grows the image on the
+  next create. Deleting images inside the guest does not shrink the image's
+  allocation unless the guest discards the freed blocks.
 
 ## Host admission budget
 

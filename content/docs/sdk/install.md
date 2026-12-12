@@ -9,6 +9,13 @@ Unix socket to the `nanosb-runtime` helper — Rust, Python, TypeScript/Node, Go
 Ruby, Java, C#/.NET, and Kotlin. All eight share one wire contract and one
 conformance corpus (40 scenarios).
 
+The protocol also has an additive revision, `1.1.0`, whose only change is that
+the helper's capability list may carry `docker` and `docker_bridge` (see
+[Docker in the microVM](../architecture/docker-in-microvm.md#capabilities-and-protocol-110)).
+The helper advertises them only to a client whose `hello` offers
+`protocol_max` `1.1.0` or later. The Rust SDK offers `1.0.0` to `1.1.0`; the
+other SDKs currently offer `1.0.0`, so they never see these two capabilities.
+
 ## Prerequisites
 
 - macOS Apple Silicon or Linux (x86_64 or aarch64).

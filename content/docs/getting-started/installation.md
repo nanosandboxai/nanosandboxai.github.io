@@ -24,6 +24,14 @@ The installer sets up three components:
 | **libkrun**  | Lightweight VMM library used by the runtime               |
 | **gvproxy**  | User-space networking proxy for bridge networking (Linux) |
 
+The runtime dependencies (libkrunfw and gvproxy) go to `~/.nanosandbox/libs`
+and `~/.nanosandbox/bin`. A libkrunfw built with the Docker netfilter overlay
+comes with a `libkrunfw.docker-netfilter` marker file, which the installer
+copies next to the firmware. It enables Docker bridge networking (see
+[Docker in the microVM](../architecture/docker-in-microvm.md#netfilter-firmware)).
+The installer removes a marker left by a previous install, so bridge mode is
+never reported for firmware that lacks the overlay.
+
 By default, binaries are installed to `~/.nanosandbox/bin`. You can override this with the `INSTALL_DIR` environment variable:
 
 ```bash
