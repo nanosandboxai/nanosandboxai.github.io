@@ -53,6 +53,31 @@ Linux support targets KVM-based virtualization. Requirements:
 
 Linux binaries are published with every release. See the [releases page](https://github.com/nanosandboxai/nanosandbox/releases) for the current version.
 
+## Docker in the microVM
+
+[Docker in the microVM](../architecture/docker-in-microvm.md) is opt-in and
+needs:
+
+- an image that contains `dockerd`, such as an `<agent>-docker` image;
+- the guest `exec-agent` installed (the installer places it in
+  `~/.nanosandbox/guest-bin`), because it starts the daemon;
+- host disk space for the sparse data disk as Docker writes to it
+  (`docker.data_size_bytes`, default 20 GiB, is not reserved up front).
+
+Bridge networking (`docker.network: bridge`) additionally needs a libkrunfw
+built with the Docker netfilter overlay. Such builds ship a marker file,
+`libkrunfw.docker-netfilter`, next to the firmware, and the runtime enables
+bridge mode only when it finds that marker beside the libkrunfw it loads. To
+check:
+
+```bash
+ls ~/.nanosandbox/libs/libkrunfw.docker-netfilter
+```
+
+Without the marker, use `docker.network: host` (the default). Docker in the
+microVM has been verified live on macOS arm64; the Linux/KVM live run is still
+pending.
+
 ## Environment Variables
 
 The following environment variables can be used to configure installation and runtime behavior:
