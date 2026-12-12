@@ -71,6 +71,13 @@ sandboxes or the host filesystem outside the mounts it was given. See
 [Security Overview](../security/overview.md) and
 [Resource Management](./resource-management.md) for the host admission model.
 
+## Docker in the microVM
+
+A sandbox can opt in to its own Docker daemon (`docker.enabled: true`). The
+daemon runs inside the guest, with its data on a dedicated disk mounted at
+`/var/lib/docker`, so containers stay behind the same microVM boundary. See
+[Docker in the microVM](./docker-in-microvm.md).
+
 ## Related Reading
 
 - [How We See Sandboxing Today](/articles/how-we-see-sandboxing-today)
