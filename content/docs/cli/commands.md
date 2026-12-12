@@ -154,6 +154,13 @@ Stop a running sandbox.
 nanosb stop <sandbox>
 ```
 
+The stop is graceful. For a sandbox with Docker enabled, the supervisor first
+drains `dockerd` and unmounts its data disk (see
+[Docker in the microVM](../architecture/docker-in-microvm.md#graceful-drain-on-stop)).
+`nanosb stop` waits up to 45 s for the sandbox to reach `stopped` or `error`.
+If it is still running after that, the command fails with
+`sandbox '<name>' did not reach a terminal state within 45s; it may still be running`.
+
 ## nanosb pause
 
 Freeze a running sandbox.
@@ -181,6 +188,12 @@ nanosb restart <sandbox> [--allow-no-env]
 | Flag | Description |
 |---|---|
 | `--allow-no-env` | Restart even when env/secrets cannot be re-resolved (boots keyless) |
+
+`nanosb restart` first asks the running supervisor for an in-place restart.
+With Docker enabled, that drains `dockerd`, regrows the data disk if needed,
+and re-boots. The command falls back to respawning the supervisor only when the
+request never reached it. If the request was delivered and failed, the command
+fails with `restart of '<name>' failed: <reason>`.
 
 ## nanosb rm
 
@@ -231,6 +244,20 @@ nanosb apply [-f <file|dir>] [--prune] [--force] [--dry-run] [--sandbox <name>]
 | `--dry-run` | Show what would change without applying |
 | `--sandbox <name>` | Apply only the named sandbox |
 
+Each sandbox is reported as `created`, `recreated`, `started` or `unchanged`.
+The decision compares a hash of the sandbox's planned runtime config with the
+one the running sandbox recorded, so `--dry-run` reports the same action as a
+real apply, and a running, unchanged Docker sandbox stays `unchanged`. Sandboxes
+started by an older release recorded a different hash and are `recreated` once
+on the first apply.
+
+Before recreating (or, with `--prune`, deleting) a running sandbox, `apply`
+force-stops it and waits up to 45 s. A force stop skips the Docker drain, but a
+graceful stop that is already draining can hold the sandbox for that long. If
+it is still running, `apply` reports `sandbox is still running after 45s; not
+recreating it` (or `still running after 45s; not deleting it`) and leaves it
+alone.
+
 ## nanosb describe
 
 Show a sandbox's state, resolved config, and mounts.
@@ -238,6 +265,19 @@ Show a sandbox's state, resolved config, and mounts.
 ```bash
 nanosb describe <sandbox>
 ```
+
+For a running, unpaused sandbox with Docker enabled, the output includes a
+`docker:` line with the in-VM daemon state: `starting`, `ready`, `restarting`,
+`failed` or `stopped`. A failure carries its reason in parentheses:
+
+```text
+docker: ready
+docker: failed (dockerd not found in image; use a *-docker agent image)
+```
+
+The line is omitted when Docker is not enabled, or when the sandbox is stopped,
+exited or paused. See
+[Docker in the microVM](../architecture/docker-in-microvm.md#readiness-and-status).
 
 ## nanosb doctor
 
