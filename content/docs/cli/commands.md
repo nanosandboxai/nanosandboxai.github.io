@@ -192,8 +192,9 @@ nanosb restart <sandbox> [--allow-no-env]
 `nanosb restart` first asks the running supervisor for an in-place restart.
 With Docker enabled, that drains `dockerd`, regrows the data disk if needed,
 and re-boots. The command falls back to respawning the supervisor only when the
-request never reached it. If the request was delivered and failed, the command
-fails with `restart of '<name>' failed: <reason>`.
+request could not have been acted on: the supervisor could not be reached, the
+connection broke, or it does not support in-place restart. If the request was
+delivered and failed, the command fails with `restart of '<name>' failed: <reason>`.
 
 ## nanosb rm
 

@@ -222,7 +222,8 @@ Failed to create sandbox: docker.network=bridge requires the netfilter-enabled l
 **Fix:** The installed libkrunfw was not built with the Docker netfilter
 overlay, or its `libkrunfw.docker-netfilter` marker is not in the first
 directory the runtime loads libkrunfw from (`$NANOSB_HOME/libs`, then
-`~/.nanosandbox/libs`, `/opt/homebrew/lib`, `/usr/local/lib`). Install a
+`~/.nanosandbox/libs`, `/opt/homebrew/lib`, `/usr/local/lib`, and on Linux
+`/usr/lib64`, `/usr/lib`). Install a
 firmware build that carries the marker, or set `docker.network: host`.
 
 If the guest kernel turns out to lack bridge netfilter anyway, `nanosb describe`
@@ -298,7 +299,10 @@ whitespace.
 | `docker: daemon_json key '<key>' is forbidden in Tier 1 (it would widen or subvert the Tier-1 isolation surface)` | Remove the key; see the allowlist in [Configuration → docker](../cli/configuration.md#docker). |
 | `docker: daemon_json key '<key>' is not allowed in Tier 1` | The key is not on the allowlist (check for typos). |
 | `docker: daemon_json '<key>' entry must not embed credentials` | Remove `user:pass@` from `registry-mirrors` / `insecure-registries`. |
-| `docker: preload image '<image>' must not be a URL or embed credentials` | Use a plain image reference such as `alpine:3.20`. |
+| `docker: preload image '<image>' must not be a URL or embed credentials` | The entry contains `://`. Use a plain image reference such as `alpine:3.20`. |
+| `docker: preload image '<image>' must not embed credentials` | Remove `user:pass@` from the reference; see [Configuration → docker](../cli/configuration.md#docker) for how registry credentials are delivered. |
+| `docker: preload_images entries must not be empty` | Remove the empty entry. |
+| `docker: daemon_json '<key>' must be an array of strings` | Give `registry-mirrors` / `insecure-registries` as a list. |
 
 ### Docker status is `failed`
 
@@ -310,6 +314,9 @@ whitespace.
 | `docker: failed (data disk unavailable: <reason>)` | The data disk at `/var/lib/docker` could not be found, formatted or mounted. The guest formats only a blank disk and refuses one with non-ext4 content, so a damaged `docker-data.img` in the sandbox directory stops Docker rather than being overwritten. |
 | `docker: failed (dockerd not ready after 60s ...)` | `dockerd` did not answer `/_ping` in time; the error includes the tail of `/var/log/dockerd.log`. |
 | `docker: failed (invalid docker config: <reason>)` | The guest re-validated the config and refused it. |
+| `docker: failed (failed to spawn dockerd: <reason>)` | The guest could not start `dockerd`. |
+| `docker: failed (dockerd exited before becoming ready ...)` | `dockerd` started and exited; the error includes the tail of `/var/log/dockerd.log`. |
+| `docker: failed (unreadable docker status)` | The guest status file could not be parsed. Restart the sandbox. |
 
 `docker: starting` is reported until the guest has written its status, and
 also whenever the supervisor cannot read the guest status within 3 s. If it
