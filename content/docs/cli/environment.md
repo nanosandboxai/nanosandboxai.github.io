@@ -38,7 +38,21 @@ order: 6
 | `NANOSB_SANDBOX_DISK_MB` | `0` (unlimited) | Default per-sandbox disk cap (MiB). |
 
 See [Resource Management](../architecture/resource-management.md) for the full
-admission model.
+admission model. With Docker enabled, the sparse Docker data disk counts toward
+`NANOSB_SANDBOX_DISK_MB` by allocated bytes only (see
+[Docker data disk](../architecture/resource-management.md#docker-data-disk)).
+
+## Docker in the microVM (guest)
+
+Set inside the guest when a sandbox has `docker.enabled: true`. See
+[Docker in the microVM](../architecture/docker-in-microvm.md).
+
+| Variable | Value | Description |
+|---|---|---|
+| `DOCKER_HOST` | `unix://<docker.socket>` | Points the Docker CLI at the in-VM daemon (default `unix:///var/run/docker.sock`). |
+| `DOCKER_CONFIG` | `/run/nanosb/docker` | Set only when registry credentials are delivered and you have not set `DOCKER_CONFIG` yourself; holds the Docker client `config.json` on the `/run` tmpfs. |
+| `NANOSB_DOCKER` | *(internal)* | JSON Docker config delivered to the guest; do not set. |
+| `NANOSB_DOCKER_AUTH` | *(internal)* | Registry credentials in the boot env; scrubbed from the workload and exec sessions. Do not set. |
 
 ## SDK runtime provisioning
 

@@ -71,6 +71,9 @@ shows, for every panel, a live resource line and a host-capacity header:
 
 Resource numbers are host-side: `mem` is the sandbox supervisor process RSS and
 `disk` is the sandbox state directory size (shared image blobs are excluded).
+`disk` counts allocated bytes, the same as the disk quota, so a sandbox with
+Docker enabled shows what the in-VM daemon has written to its sparse data disk,
+not the disk's full size.
 
 ### Admission control
 
@@ -93,6 +96,20 @@ headless supervisor. Run `nanosb capacity` to inspect host capacity, the resolve
 budget, and current usage. See
 [Resource Management](../architecture/resource-management.md) for the full model
 (per-sandbox requests, budgets, reservations, and failure modes).
+
+### Docker-enabled sandboxes
+
+A `sandbox.yml` entry with `docker.enabled: true` gets the same Docker wiring in
+the TUI as through `nanosb apply` (see
+[Docker in the microVM](../architecture/docker-in-microvm.md)). The agent
+terminal still runs as the sandbox user (`developer`). When the sandbox has no
+`type:`, an `<agent>-docker` image (for example `claude-docker`) is detected as
+that agent. If the Docker data disk or exec agent cannot be set up, the panel
+fails with `Failed to set up Docker: <reason>`.
+
+With Docker enabled, the Docker data disk lives in the sandbox state dir, so
+what the daemon writes counts toward `NANOSB_SANDBOX_DISK_MB` (see
+[Resource Management → Docker data disk](../architecture/resource-management.md#docker-data-disk)).
 
 ## Slash Commands
 
