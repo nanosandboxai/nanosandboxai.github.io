@@ -54,4 +54,25 @@ The VM kernel is configured with several additional hardening measures.
 
 The `noNewPrivileges` flag is set so that processes cannot gain new privileges through setuid or setgid binaries. The `/proc` filesystem is mounted with `hidepid=2` so that processes cannot see other processes' environment variables. Sensitive entries under `/proc` and `/sys` are masked or made read-only, including `/proc/kcore`, `/proc/keys`, `/sys/firmware`, `/proc/sys`, and `/proc/sysrq-trigger`.
 
+### Guest kernel sysctls
+
+Every sandbox boots with these kernel parameters, whatever its configuration
+and whether or not activity monitoring is on. The kernel applies them before
+init or the workload runs, in every front door (local CLI and TUI, cloud node
+agent, containerd shim):
+
+| Setting | Effect |
+|---|---|
+| `kernel.unprivileged_bpf_disabled=1` | Unprivileged processes cannot use BPF |
+| `kernel.perf_event_paranoid=3` | Unprivileged processes cannot use perf events |
+| `vm.unprivileged_userfaultfd=0` | Unprivileged processes cannot use userfaultfd |
+| `kernel.dmesg_restrict=1` | Unprivileged processes cannot read the kernel log |
+| `kernel.kptr_restrict=2` | Kernel pointers are hidden from everyone |
+| `kernel.io_uring_disabled=2` | io_uring is disabled for all processes |
+
+They shrink what a non-root workload can reach in the kernel, since a kernel
+bug would make it guest root.
+
+### Kernel build
+
 The VM kernel itself is hardened at build time. Loadable kernel modules are disabled so that no code can be loaded into the kernel at runtime. The kexec mechanism is disabled so the running kernel cannot be replaced.

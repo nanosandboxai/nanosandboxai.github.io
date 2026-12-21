@@ -157,6 +157,24 @@ NANOSB_MEMORY_BUDGET_MB=8192 NANOSB_MAX_VMS=4 nanosb apply
 NANOSB_ADMISSION=off nanosb run codex
 ```
 
+## Activity log storage
+
+[Activity monitoring](./activity-monitoring.md) is on by default and stores
+each sandbox's log in its sandbox directory
+(`~/.nanosandbox/sandboxes/<name>/activity/`), so it shows up in the sidebar's
+`disk` figure. The log is capped per sandbox, not per host:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `monitor.max_size_bytes` | 256 MiB | Cap for the sandbox's whole activity directory, terminal logs included. Minimum 16 MiB. Oldest segments are dropped first |
+| `min_max_size_bytes` in the host policy | *(none)* | Smallest cap a sandbox may ask for; a smaller request is refused when the sandbox starts |
+
+The host policy file is `~/.nanosandbox/monitor/policy.yml`, or the path in
+`NANOSB_MONITOR_POLICY`. Like an admission refusal, a policy refusal stops the
+sandbox before it starts, in every front door. Capture never slows or stops a
+running sandbox: when the host falls behind, events are dropped and the drop
+is recorded.
+
 ## Reserved / not-yet-enforced settings
 
 The runtime config schema also carries `max_inodes` and `io_bps`. These are

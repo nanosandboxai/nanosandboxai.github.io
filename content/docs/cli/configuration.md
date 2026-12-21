@@ -80,6 +80,7 @@ The `defaults` section sets baseline values applied to every sandbox unless over
 | `workspace` | object | Host project sharing: `mode` (`isolated`/`shared`) and `fresh_rootfs` |
 | `workdir` | string | Guest working directory (default: the guest home) |
 | `agent_config` | map | Inline agent-native config files (see [`agent_config`](#agent_config)) |
+| `monitor` | object | Activity monitoring (see [monitor](#monitor)); a per-sandbox `monitor` replaces this one entirely |
 
 All fields are optional. When omitted, the runtime's built-in defaults are used:
 `cpus: 1`, `memory: 512`, and `timeout: 0` (unlimited). `nanosb run` supplies its
@@ -470,6 +471,41 @@ Controls how the host project is shared with the sandbox.
 
 Guest working directory for the agent command. Defaults to the guest home
 (`/home/developer`); `nanosb run --workdir` overrides it for a single run.
+
+### monitor
+
+Controls [activity monitoring](../architecture/activity-monitoring.md):
+the host-side record of commands, terminal output and network activity.
+Monitoring is on when the section is omitted.
+
+```yaml
+monitor:
+  enabled: true              # default true
+  pty: true                  # record redacted terminal output
+  require: []                # sources that must be available: net, fs, proc
+  keep: false
+  max_size_bytes: 268435456  # 256 MiB
+  redact:
+    extra_patterns: []       # extra regexes for terminal output
+```
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `enabled` | boolean | `true` | Record activity for this sandbox. `nanosb run --no-monitor` and `nanosb apply --no-monitor` set it to `false` |
+| `pty` | boolean | `true` locally, `false` via `nanosb supervise` | Record redacted terminal and console output. On for the local CLI and TUI; off for specs from the cloud node agent or containerd shim unless set |
+| `require` | list | `[]` | Sources that must be recorded: `net`, `fs`, `proc`. The sandbox fails to start if one is not available. Only `net` can be available today, and only in builds with the network tap |
+| `keep` | boolean | `false` | Keep the activity log after the sandbox is removed. Accepted and recorded, but removal does not yet keep the log; archive it with `nanosb monitor upload <name> --include-active` first |
+| `max_size_bytes` | integer | `268435456` (256 MiB) | Cap for the whole activity directory, terminal logs included. Minimum `16777216` (16 MiB). Oldest segments are dropped first |
+| `redact.extra_patterns` | list | `[]` | Extra regular expressions to redact from terminal output only. A pattern that matches empty or ordinary text is rejected |
+
+Unknown keys are rejected. In particular, `monitor` has no export destination:
+where the record is sent is host configuration
+(`~/.nanosandbox/monitor/export.yml`), because the agent may be able to edit
+`sandbox.yml`. For the same reason, a host policy in
+`~/.nanosandbox/monitor/policy.yml` can forbid turning monitoring or terminal
+recording off, add required sources and set a minimum `max_size_bytes`; a
+sandbox below that floor is refused when it starts. See
+[Host policy floor](../architecture/activity-monitoring.md#host-policy-floor).
 
 ### claude
 
