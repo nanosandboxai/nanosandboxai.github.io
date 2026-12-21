@@ -40,6 +40,17 @@ order: 6
 See [Resource Management](../architecture/resource-management.md) for the full
 admission model.
 
+## Activity monitoring
+
+| Variable | Default | Description |
+|---|---|---|
+| `NANOSB_MONITOR_POLICY` | `~/.nanosandbox/monitor/policy.yml` | Path of the host monitor policy (the floor a sandbox cannot go below). The file must be owned by you and not writable by others. |
+| `NANOSB_MONITOR_EXPORT` | `~/.nanosandbox/monitor/export.yml` | Path of the export configuration used by `nanosb monitor` (labels, cloud storage archive). The file must be owned by you and not writable by others. |
+
+Cloud storage credentials for `nanosb monitor` come from the standard
+`AWS_*`, `GOOGLE_*` and `AZURE_*` variables, never from `export.yml`. See
+[Activity Monitoring](../architecture/activity-monitoring.md).
+
 ## SDK runtime provisioning
 
 | Variable | Default | Description |

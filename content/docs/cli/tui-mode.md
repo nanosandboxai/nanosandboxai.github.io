@@ -68,6 +68,10 @@ shows, for every panel, a live resource line and a host-capacity header:
   usage, sampled every ~2s from the sandbox supervisor.
 - `cpu N mem -/LIMIT disk -` — configured limits for a sandbox whose live metrics
   are not yet available.
+- `⚑N` — the number of [activity monitoring](../architecture/activity-monitoring.md)
+  findings for the sandbox, read from its `findings.jsonl`. Red when the highest
+  finding is high or critical, amber for medium, muted for low. Refreshed with
+  the sidebar every ~2s; no badge means no findings.
 
 Resource numbers are host-side: `mem` is the sandbox supervisor process RSS and
 `disk` is the sandbox state directory size (shared image blobs are excluded).
@@ -93,6 +97,21 @@ headless supervisor. Run `nanosb capacity` to inspect host capacity, the resolve
 budget, and current usage. See
 [Resource Management](../architecture/resource-management.md) for the full model
 (per-sandbox requests, budgets, reservations, and failure modes).
+
+### Activity monitoring
+
+Every sandbox the TUI starts records its activity (commands, redacted terminal
+output and, in builds with the network tap, network activity) on the host, unless a sandbox sets
+`monitor.enabled: false`. Use `/activity` to read it and watch the `⚑N` badge
+in the sidebar for findings. Two environment variables point at host-level
+files:
+
+| Variable | Meaning |
+|---|---|
+| `NANOSB_MONITOR_POLICY` | Host monitor policy (default `~/.nanosandbox/monitor/policy.yml`). A panel whose sandbox asks for less than the policy allows fails to start with the policy error |
+| `NANOSB_MONITOR_EXPORT` | Export configuration for `nanosb monitor` (default `~/.nanosandbox/monitor/export.yml`) |
+
+See [Activity Monitoring](../architecture/activity-monitoring.md).
 
 ## Slash Commands
 
@@ -299,6 +318,7 @@ Set both explicitly to use a different model.
 |---|---|
 | `/exec <command>` | Run a command in the sandbox via the exec channel |
 | `/logs [n]` | Show the sandbox console log tail |
+| `/activity [n]` | Show the focused sandbox's last `n` recorded activity events (default 20) and its detection findings; works for stopped sandboxes too |
 | `/mounts` | Show the focused panel's mounts |
 | `/disk` | Show nanosb state disk usage |
 | `/gc [--dry-run]` | Reclaim disk (dead dirs, orphan clones) |

@@ -73,6 +73,7 @@ omitted, the image's default entrypoint is used.
 | `--workdir <path>` | Guest working directory (default: the guest home) |
 | `--exec` | Enable the host↔guest exec channel so `nanosb exec` can attach later |
 | `-f, --follow` | Stream the sandbox console to stdout (like `tail -f`) |
+| `--no-monitor` | Turn [activity monitoring](../architecture/activity-monitoring.md) off for this sandbox (refused if the host monitor policy requires it) |
 
 **Examples:**
 
@@ -220,7 +221,7 @@ nanosb attach <sandbox>
 Apply a `sandbox.yml` manifest declaratively (create or recreate sandboxes).
 
 ```bash
-nanosb apply [-f <file|dir>] [--prune] [--force] [--dry-run] [--sandbox <name>]
+nanosb apply [-f <file|dir>] [--prune] [--force] [--dry-run] [--sandbox <name>] [--no-monitor]
 ```
 
 | Flag | Description |
@@ -230,6 +231,93 @@ nanosb apply [-f <file|dir>] [--prune] [--force] [--dry-run] [--sandbox <name>]
 | `--force` | Recreate sandboxes even when their config is unchanged |
 | `--dry-run` | Show what would change without applying |
 | `--sandbox <name>` | Apply only the named sandbox |
+| `--no-monitor` | Turn [activity monitoring](../architecture/activity-monitoring.md) off for the applied sandboxes (refused if the host monitor policy requires it) |
+
+## nanosb activity
+
+Inspect a sandbox's local activity log. Read-only: it needs no configuration
+and no network, and works on stopped sandboxes too. See
+[Activity Monitoring](../architecture/activity-monitoring.md).
+
+```bash
+nanosb activity <show|verify|scan|detect|learn> <sandbox>
+```
+
+| Subcommand | Description |
+|---|---|
+| `show <sandbox>` | Print recorded events, one per line. Control characters in event fields are escaped |
+| `verify <sandbox>` | Check the log's hash chain and head anchor. Exits non-zero on a break |
+| `scan <sandbox>` | Report secret-shaped values stored unredacted (should find none). Exits non-zero on a hit |
+| `detect <sandbox>` | Run the detection rules over the log and list findings, using the agent's baseline when one exists |
+| `learn <sandbox>` | Add this sandbox's runs to its agent's behaviour baseline in `~/.nanosandbox/monitor/profiles/` |
+
+| Flag | Applies to | Description |
+|---|---|---|
+| `--since <seq>` | `show` | Only events with a sequence number of at least `seq` (default: 0) |
+| `--raw` | `show` | Do not escape control characters (unsafe in a terminal) |
+| `--json` | `show`, `detect` | `show`: print each event as its stored JSON line. `detect`: print findings as JSON |
+
+**Examples:**
+
+```bash
+# Recent events from sequence 1200 on
+nanosb activity show my-sandbox --since 1200
+
+# Check the log has not been edited or cut short
+nanosb activity verify my-sandbox
+
+# Findings as JSON, for a script
+nanosb activity detect my-sandbox --json
+
+# Teach the baseline from a run you trust
+nanosb activity learn my-sandbox
+```
+
+## nanosb monitor
+
+Export recorded activity: archive it to cloud storage, or turn it into
+metrics, OCSF files or OTLP logs. Destinations and credentials are set on the
+host, never in `sandbox.yml`. See
+[Activity Monitoring → Export](../architecture/activity-monitoring.md#export).
+
+```bash
+nanosb monitor <subcommand>
+```
+
+| Subcommand | Description |
+|---|---|
+| `serve` | Keep uploading finished log segments to the archive every `poll_secs` until stopped (Ctrl+C or SIGTERM) |
+| `upload [sandbox] [--include-active]` | Upload finished log segments once, for one sandbox or all. `--include-active` also uploads the segment still being written; use it before removing a sandbox |
+| `status [--json]` | Show what has been archived and what is waiting, per sandbox, with gaps and the last error |
+| `verify-archive <sandbox>` | Download a sandbox's archive and check that nothing was changed or removed |
+| `features [sandbox] [--json]` | Print one feature row per run, for analysis or ML training |
+| `metrics [sandbox]` | Print Prometheus/OpenMetrics text for recorded activity |
+| `export-file <dir> [sandbox]` | Write OCSF JSON lines to `<dir>`, one file per run |
+| `otlp <endpoint> [sandbox]` | Send recorded activity to an OTLP/HTTP logs endpoint, for example `https://otel.example:4318/v1/logs` |
+
+Without a `sandbox` argument, each subcommand covers every sandbox that has an
+activity log. `serve`, `upload` and `verify-archive` need an `object_store`
+section in `~/.nanosandbox/monitor/export.yml`; `status`, `features`,
+`metrics`, `export-file` and `otlp` work without it.
+
+**Examples:**
+
+```bash
+# Archive everything once, then check one sandbox's archive
+nanosb monitor upload
+nanosb monitor verify-archive my-sandbox
+
+# Archive the last segment before removing a sandbox
+nanosb stop my-sandbox
+nanosb monitor upload my-sandbox --include-active
+nanosb rm my-sandbox
+
+# Metrics for a Prometheus textfile collector
+nanosb monitor metrics > /var/lib/node_exporter/nanosb.prom
+
+# Push to an OpenTelemetry Collector
+nanosb monitor otlp https://otel.example:4318/v1/logs
+```
 
 ## nanosb describe
 
