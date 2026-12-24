@@ -8,7 +8,9 @@ order: 2
 
 The Model Context Protocol (MCP) is an open standard for connecting AI agents to external tools and data sources. MCP servers expose capabilities (tools, resources, prompts) over a standardized JSON-RPC transport. Agents that support MCP can discover and invoke these capabilities at runtime.
 
-In Nanosandbox, nanosb generates MCP server configuration host-side and writes it into the sandbox. It generates the correct config format for each agent type so servers work consistently across Claude, Goose, Codex, and Cursor.
+In Nanosandbox, nanosb generates MCP server configuration host-side and writes it into the sandbox. It generates the correct config format for each agent type so servers work consistently across Claude, Codex, Goose, Cursor, OpenCode, Gemini, and Crush.
+
+A server is either **local** (`type: stdio`, the default): a command the agent starts inside the microVM, or **remote** (`type: http` or `type: sse`): a URL the agent connects to over the network.
 
 ## Declarative configuration
 
@@ -19,7 +21,7 @@ In Nanosandbox, nanosb generates MCP server configuration host-side and writes i
 
 ## Configuring MCP Servers
 
-MCP servers are configured in the `mcp` section of `sandbox.yml`. Each entry is a named server with a command and arguments.
+MCP servers are configured in the `mcp` section of `sandbox.yml`. Each entry is a named server: a command and arguments for a local server, or a URL for a remote one.
 
 ```yaml
 # sandbox.yml
@@ -41,18 +43,46 @@ sandboxes:
         args: ["-y", "@modelcontextprotocol/server-github"]
         env:
           GITHUB_TOKEN: "${GITHUB_TOKEN}"
+      linear:
+        type: http
+        url: https://mcp.linear.app/mcp
+        headers:
+          Authorization: "Bearer ${LINEAR_API_KEY}"
 ```
 
 ### Configuration Fields
 
 Each named MCP server entry supports:
 
-| Field | Type | Required | Description |
+| Field | Type | Applies to | Description |
 |---|---|---|---|
-| `command` | `string` | Yes | The executable to run (`npx`, `uvx`, or a binary) |
-| `args` | `string[]` | No | Arguments passed to the command |
-| `env` | `map` | No | Additional environment variables for this server |
-| `enabled` | `boolean` | No | Whether this server is enabled (default: `true`) |
+| `type` | `string` | all | `stdio` (default, local), `http` (remote, Streamable HTTP), or `sse` (remote, older HTTP + Server-Sent Events) |
+| `command` | `string` | `stdio` (required) | The executable to run (`npx`, `uvx`, or a binary) |
+| `args` | `string[]` | `stdio` | Arguments passed to the command (default: none) |
+| `env` | `map` | `stdio` | Additional environment variables for this server |
+| `url` | `string` | `http`, `sse` (required) | The server's endpoint; must start with `https://` or `http://` |
+| `headers` | `map` | `http`, `sse` | HTTP headers sent with every request, e.g. `Authorization` |
+| `enabled` | `boolean` | all | Whether this server is enabled (default: `true`). A disabled server is left out of every agent's config. |
+
+`sandbox.yml` is rejected when the fields don't fit the type: a `stdio` server needs `command` and takes no `url` or `headers`; an `http` or `sse` server needs `url` and takes no `command`, `args`, or `env`. An unknown or misspelled field in a server entry is rejected too.
+
+### Remote Servers
+
+Remote servers run outside the sandbox, so nothing is installed in the microVM. The sandbox needs network access to reach them.
+
+```yaml
+mcp:
+  linear:
+    type: http
+    url: https://mcp.linear.app/mcp
+    headers:
+      Authorization: "Bearer ${LINEAR_API_KEY}"
+  legacy-search:
+    type: sse
+    url: https://search.example.com/sse
+```
+
+Prefer `type: http`. Codex, Goose, and OpenCode have no SSE transport: an `sse` server is left out of their config, with a warning in the nanosb log.
 
 ### Default MCP Servers
 
@@ -80,7 +110,7 @@ In this example, the `claude` sandbox gets both the `memory` server (from defaul
 
 ### Variable Substitution
 
-Environment variables from the host can be interpolated using `${VAR_NAME}` syntax:
+Host environment variables can be filled in with `${VAR_NAME}` in `env`, `headers`, and `url`:
 
 ```yaml
 mcp:
@@ -91,7 +121,9 @@ mcp:
       GITHUB_TOKEN: "${GITHUB_TOKEN}"
 ```
 
-If the variable is not set on the host, sandbox creation fails with an error.
+Variables from the `env_file` (in `defaults` or the sandbox) count as set. The `url` must start with `https://` or `http://` as written (it is checked before substitution), so `${VAR}` can fill in a part after the scheme, such as a path or query value, but not the whole URL. If a variable is **not** set on the host, the reference is left as written (`${GITHUB_TOKEN}`), so an agent that expands variables itself can still fill it in from the sandbox's environment.
+
+> A filled-in value is written into the agent's config file inside the sandbox in plain text. nanosb logs a warning when an MCP value looks like a secret.
 
 ## Common MCP Servers
 
@@ -168,15 +200,19 @@ mcp:
 
 Nanosb generates the correct MCP config format for each agent type. Each agent reads MCP config from a different location and in a different format:
 
-| Agent | Config Format | Config Location |
-|---|---|---|
-| Claude Code | JSON (`mcpServers` in settings) | `~/.claude.json` |
-| Goose | YAML (`extensions:` with `cmd:`/`envs:`) | `~/.config/goose/config.yaml` |
-| Codex | TOML (`[mcp_servers.<name>]`) | `~/.codex/config.toml` |
-| Cursor | JSON (`mcpServers` in settings) | `~/.cursor/mcp.json` |
-| Oh My OpenAgent | none (deferred) | — |
-| Oh My Codex | none (deferred) | — |
-| Oh My Claude | none (deferred) | — |
+| Agent | Config Format | Config Location | Remote server written as | SSE |
+|---|---|---|---|---|
+| Claude Code | JSON (`mcpServers`) | `~/.claude/.claude.json` | `type`, `url`, `headers` | Yes |
+| Codex | TOML (`[mcp_servers.<name>]`) | `~/.codex/config.toml` | `url`, `http_headers` | No |
+| Goose | YAML (`extensions:`) | `~/.config/goose/config.yaml` | `type: streamable_http`, `uri`, `headers` | No |
+| Cursor | JSON (`mcpServers`) | `~/.cursor/mcp.json` | `url`, `headers` | Yes |
+| OpenCode | JSON (`mcp`) | `~/.config/opencode/opencode.json` | `type: remote`, `url`, `headers` | No |
+| Gemini CLI | JSON (`mcpServers`) | `~/.gemini/settings.json` | `type`, `url`, `headers` | Yes |
+| Crush | JSON (`mcp`) | `~/.config/crush/crush.json` | `type`, `url`, `headers` | Yes |
+| Aider | none (no MCP support) | — | — | — |
+| Oh My OpenAgent | none (deferred) | — | — | — |
+| Oh My Codex | none (deferred) | — | — | — |
+| Oh My Claude | none (deferred) | — | — | — |
 
 > The three `oh-my-*` agents do not receive generated MCP config in this release —
 > MCP delivery for them is deferred. `mcp` entries on those sandboxes are
@@ -184,15 +220,7 @@ Nanosb generates the correct MCP config format for each agent type. Each agent r
 
 ### Cross-Agent Compatibility
 
-MCP servers defined with `npx` commands automatically get `uvx` equivalents generated for agents that use Python tooling (Goose). Nanosb handles this transparently — you define the server once and it works across all agents.
-
-```text
-sandbox.yml:  command: npx, args: ["-y", "@modelcontextprotocol/server-github"]
-    ├── Claude:  npx -y @modelcontextprotocol/server-github
-    ├── Codex:   npx -y @modelcontextprotocol/server-github
-    ├── Cursor:  npx -y @modelcontextprotocol/server-github
-    └── Goose:   uvx mcp-server-github  (auto-generated override)
-```
+You define a server once and every agent that supports MCP gets it in its own format. A local server's `command` and `args` are passed to every agent unchanged, so the command must be available inside the agent's image.
 
 ## Managing MCP in the TUI
 
@@ -201,9 +229,17 @@ sandbox.yml:  command: npx, args: ["-y", "@modelcontextprotocol/server-github"]
 /mcp list   List servers configured in sandbox.yml
 ```
 
+`/mcp list` shows each server's command, or its URL and type for a remote server, and whether it is enabled.
+
 To change servers, edit `sandbox.yml`, run `nanosb apply`, then `/reconnect` so
 the agent reloads its config. MCP config is generated host-side on every launch,
 so it survives sandbox restarts and redeploys.
+
+## MCP Servers in the Desktop App
+
+[Nanosandbox Desktop](../desktop/index.md) adds an **MCP servers** store on top of `sandbox.yml`: you add servers once (from the official MCP registry, by hand, or imported from an existing `.mcp.json`, `claude_desktop_config.json`, Cursor `mcp.json` or Codex `config.toml`), make some of them defaults, and pick them per sandbox. **Apply** changes only the MCP part of the agent's config file, and a running sandbox is offered a restart so the agent loads the change. Servers set by `sandbox.yml` show read-only beside the store's. The same agent limits apply: Aider and the `oh-my-*` agents get no MCP servers, and Codex, Goose and OpenCode skip SSE servers.
+
+Remote servers that sign in with OAuth (Linear, Sentry, Notion, …) are signed in **once, in the app**: **Connect** opens the server's sign-in page in your browser, and every sandbox's agent then reaches the server through the app's local proxy, so no token is stored in a sandbox. This works only while the app is open and for sandboxes that use `gvproxy` networking; a server that does not let apps register themselves needs your own OAuth app or a token header. See [MCP servers](../desktop/usage.md#mcp-servers) and [Signing in to MCP servers](../desktop/usage.md#signing-in-to-mcp-servers) in the desktop guide.
 
 ## Troubleshooting
 
@@ -227,10 +263,8 @@ Verify the agent supports MCP. Check that the MCP servers are listed as enabled:
 
 ### Environment variable not set
 
-If a `${VAR}` reference in `sandbox.yml` is undefined, you see:
+If a `${VAR}` reference in an MCP `env`, `headers`, or `url` is not set on the host, it reaches the agent's config as the literal text `${VAR}`. A remote server then typically answers `401 Unauthorized`. Export the variable (or add it to the sandbox's `env_file`) and run `nanosb apply`.
 
-```text
-Error: environment variable 'VAR' is not set (referenced in mcp server config)
-```
+### Remote server missing for one agent
 
-Export the variable before running the sandbox.
+Codex, Goose, and OpenCode skip `type: sse` servers, and Aider and the `oh-my-*` agents get no MCP config. Check the nanosb log for `MCP server left out`, and use `type: http` where the server supports it.
