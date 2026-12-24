@@ -8,7 +8,7 @@ order: 2
 
 The status bar starts with the runtime's state — a dot and *Starting*,
 *Running*, *Restarting* or *Needs attention* — then the runtime and protocol
-version, running/starting counts and host CPU/RAM. Click the state to open
+version, running/starting counts and the host's RAM. Click the state to open
 **Settings → Runtime & storage**: it shows the state, version, where the
 runtime came from and when it last restarted, with **Restart runtime** (asks
 first while sandboxes are running — they keep running and your terminals
@@ -86,18 +86,28 @@ project clone: the agent's work is committed and fetched back into your
 project as `refs/nanosb/<id>`, then the clone is removed. If the agent left
 the clone on another branch or a detached HEAD with new commits, those are
 saved too, as `refs/nanosb/<id>-moved-<n>`, and the kill message says so (a
-recreate, a remove and the launch clean-up show it as a notification); a
-clone whose branch the agent deleted is kept, and the message says where.
+recreate, a remove and the launch clean-up show it as a notification). So is
+the work of a branch the agent renamed or deleted, and other branches and
+stashes with commits of their own. If the work can't be saved (the project was
+moved, the disk is full) the pane and its clone stay, and the app asks whether
+to **Close pane, keep the clone**, which shows where the clone is; **Remove**
+asks the same. Such a clone stays until you run
+`nanosb cleanup --clone <path>` in the project folder, which saves it first
+(with `--no-limits` also if it is very large). Files in Git LFS are saved with
+their content; merge such work before you run `git lfs prune`.
 **Closing** the app does neither — sandboxes keep running and their panes come
 back on the next launch.
 
 ### Window controls
 
 The app draws its own title bar (on macOS inside the normal rounded window).
-The three dots at its left end close,
-minimise and zoom the window (macOS order); they turn red, yellow and green
-when you hover them. ⌥-click (or hold) the green dot for full screen.
-Drag empty space in the bar to move the window; double-click it to maximise.
+On macOS the window keeps the system's own traffic lights at its left end,
+so close, minimise, zoom, Fill, tiling and full screen work as in any Mac
+app. On Linux the app draws three dots there instead (close, minimise,
+zoom); ⌥-click (or hold) the green dot for full screen.
+Drag empty space in the bar to move the window; double-click it to fill the
+screen (or whatever macOS is set to do on a title-bar double-click), and
+again to go back to the earlier size.
 Closing the window quits the app — your sandboxes keep running.
 
 ### Keyboard shortcuts
@@ -171,25 +181,127 @@ The panel next to the panes follows the focused pane (in Tabs, the active
 tab):
 
 - **Summary** — the sandbox's status, name, model and uptime; its project and
-  branch; CPU and RAM meters (when the runtime reports metrics); and the
-  counts **Env**, **MCP** and **Snapshots**: click one to open it in a sheet
-  (*MCP* is where you pick the sandbox's MCP servers).
+  branch; CPU and RAM meters (when the runtime reports metrics).
   **More** (the ⋯ button) offers *Restart*, *Stop* and *Kill* (both ask
-  first), *Open in Sandboxes* and *Copy name*.
-- **Changed files** — what the agent changed in its project clone, with the
-  lines added and removed. Click a file to see the first 40 lines of its diff
-  right there; click it again to hide them. The refresh button reads the
-  list again. A sandbox that works directly in its folder (*Folder*, below)
-  has nothing to review: the panel says "Works directly in the folder:
-  nothing to review." and shows a `folder` chip instead of a branch.
+  first), *Snapshots*, *Open in Sandboxes* and *Copy name*.
+- Five sections, top to bottom. Click a section's title to fold it or open
+  it again; the app remembers it. A folded section that holds changes not
+  applied shows a dot.
+- **Sessions** — the agent's saved conversations in this sandbox, newest
+  first, with *Current* on the one the agent has open (the newest 10, then
+  *Show all*). The list follows the agent by itself: a conversation shows a
+  moment after your first message, and *Current* moves when you use
+  `/clear` or `/resume` in the agent and send a message. Until that first
+  message the open conversation is the row *New conversation*, "Saved after
+  your first message". The arrow icon at a row's end switches the pane to that
+  conversation: the agent restarts on it, and the conversation you leave
+  stays saved. The trash icon deletes a conversation after you confirm; it
+  can't be restored (for Claude Code, its sub-agent transcripts and
+  to-dos stay). You can't delete the conversation the running pane has
+  open, nor one the agent wrote to since the pane started it (marked *In
+  use*): switch to another one or stop the pane first. The app only knows
+  about its own panes: a TUI or CLI attached to the same sandbox is not
+  checked. Deleting works for Claude Code,
+  Codex and Gemini, which keep one file per conversation; OpenCode, Crush
+  and Cursor keep theirs in a database, so their rows have no trash icon.
+  A shell or headless pane has no Sessions section.
 - **Skills** — the skills of the Skills page this sandbox uses (see
   *Skills in a sandbox* under Skills).
+- **MCP servers** — the MCP servers this sandbox uses (see *MCP servers in
+  a sandbox*).
+- **Outputs** — the files the agent made outside Git: the files of a
+  folder without Git, the files beside the repositories of a project, and
+  everything a sandbox with no project made. Newest first, five at a
+  time (*Show more* lists the rest); the folder is shown only when two
+  files share a name. With more than 500, the newest 500 are listed and
+  the section says so. Click one to open it in the editor.
+- **Changes** — one row for each Git repository or worktree of the project
+  (a project that is one repository has one row). Each row shows its name
+  and the lines added (green) and removed (red) by everything on its
+  branch, commits and uncommitted work together. Click the row for its
+  **Changes** screen: each file, *Open in editor*, *Copy path* and *Show
+  in Finder*, and **Earlier work**, the branches kept from this project's
+  killed sandboxes. At the row's end:
+  - **Create PR** — pushes the branch to the repository's `origin` and
+    opens a pull request with the GitHub CLI (`gh`), as your `gh` account;
+    without `gh` it pushes and opens GitHub's new pull request page. The
+    dialog shows what is pushed (the commits and files), whose commit the
+    uncommitted files become if you tick *Commit them first*, and the
+    server for files in Git LFS. When something changed since the first
+    sandbox on a folder (the push address, the LFS server, the default
+    branch …) it is shown old beside new, and you tick each before you can
+    go on. On the default branch of a folder it asks for a new branch name.
+  - Its menu: *Create draft PR*, *Push branch only* (any remote, also
+    GitLab and others), *Open branch on GitHub*, *Copy branch name*; once a
+    pull request is open the button is **Open PR #n** and the menu has
+    *Push new changes*.
+  When a pull request or a push isn't possible (no `origin`, a remote not
+  on GitHub), the reason and what to do are under the row.
+  On the Changes screen every file shows its lines added and removed, and
+  its letter (A, M, D) is named for screen readers. Click a file to open it in the **editor**
+  beside the panel, over the terminal: a text editor in the app's colours
+  (line numbers, undo, search and replace, colours for common languages).
+  A file of a Git repository shows *Changes* (the diff against where the
+  branch started, removed lines red, added green) or the *Whole file*.
+  A Markdown file (`.md`) opens in **Preview**, drawn as a page to read
+  (headings, lists, tables, code); **Edit** (or ⌘E / Ctrl+E) switches to
+  the text. HTML inside the file is shown as text, links open in your
+  browser, and pictures show their description.
+  Edit and **Save** (⌘S / Ctrl+S): if the agent changed the file since you
+  opened it, you choose **Reload** (take the agent's version) or
+  **Overwrite** (keep yours). When the agent changes the open file, the
+  editor shows the new version, or, with edits of yours not saved yet,
+  says *Changed by the agent* with **Reload** / **Keep mine**. Closing
+  the file with unsaved edits asks Save / Discard / Cancel, and so do
+  killing its pane, removing its sandbox, closing the window, ⌘Q,
+  Quit from the Dock and logging out. A file of an earlier
+  branch, a Git LFS file, a very large file or a file that mixes line
+  endings opens read-only and says why; so does the file of a sandbox
+  with no project while it is not running or paused, and every file of a
+  sandbox while it is being removed. A file can be edited up to 1 MiB and 20,000 lines; a larger one
+  is shown read-only. Pictures (PNG, JPEG, GIF, WebP) are shown as
+  pictures. Esc in the
+  editor (with nothing unsaved), *Close* or a second click on the file
+  closes it; an Esc in the terminal stays the agent's.
+  In *Changes*, each block has **Undo**: it puts that block back as it was
+  where the branch started, in the editor only; **Save** writes it.
+  A file of a repository the app cloned has the **commit bar** under the
+  editor: the names of the repository's files with changes not committed
+  yet (the open file ticked), a message, **Commit** and the row's *Create PR*. Commit
+  commits the ticked files as they are, nothing else, under your own git
+  name (`user.name` / `user.email`). It is off, with the reason, while
+  nothing is ticked, the message is empty, the open file has unsaved edits
+  ("Save first"), or the repository is in the middle of a merge or rebase.
+  In a folder the sandbox works in directly the repository is your own:
+  you can edit and undo blocks there, but commits stay the agent's.
+  Outputs and Changes update by themselves as the agent edits files.
+  A sandbox that works directly in its folder (*Folder*, below) and the
+  folder is a Git repository or worktree gets the same row, against the
+  branch it left. A folder without Git lists under Outputs what changed since the
+  sandbox was created (a restart, Stop / Start or Kill keeps the list;
+  removing the sandbox clears it): new and changed files (a deleted
+  file is not an output; generated folders such as `node_modules` are
+  left out). For a sandbox
+  the app created, it keeps an earlier copy of each text file before the
+  sandbox starts, so a changed file has a real diff and a deleted one its
+  old lines; otherwise a changed file is shown as it is now.
+  A sandbox **with no project** keeps its files on its own disk: the panel
+  asks it what is new in its home folder (hidden files and generated
+  folders left out) and lists it under Outputs, with a row for each top
+  folder and the line "These files are
+  only in this sandbox". **Save to a folder** copies a group to a folder on
+  your computer (a new folder, or the one it made the last time; a folder
+  of that name of yours gets `<name> 2`; nothing there is ever deleted);
+  then the button is **Save again**. Removing such a sandbox asks first,
+  with **Save and remove**.
+- **Changes bar** — when you add or remove skills or MCP servers, one bar
+  above the actions says how many changes are not applied and what they are
+  ("2 skills, 1 MCP server"), with *Discard* and *Apply* for both.
 - **Actions bar** — *Diff* (the whole diff in the output area), *Upload*
   (copies host files into the sandbox at `/home/developer/.uploads`, the same
   folder as the TUI's uploads, created if missing; 100 MB per file, symlinks
-  skipped; progress in the panel), *Env* (the sandbox's variables, see
-  below) and *Shell* (puts the keyboard in the sandbox's terminal; headless sandboxes
-  have no shell). When the
+  skipped; progress in the panel) and *Env* (the sandbox's variables, see
+  below). When the
   panel is narrower than 300 px the bar shows icons only; hover one for its
   name.
 
@@ -226,6 +338,9 @@ one — Google ended its sign-in for personal Google accounts on 2026-06-18 —
 `GEMINI_API_KEY` (Gemini API), or `GOOGLE_API_KEY` with `GOOGLE_CLOUD_PROJECT`
 or `GOOGLE_GENAI_USE_VERTEXAI=true` (Vertex AI); with either, Gemini starts
 without its auth menu.
+When you pick a project, the Skills, MCP servers and Secrets & variables
+groups start ticked as the last sandbox of that project had them (the line
+under Project says so); this setup is kept after you kill or remove a sandbox.
 Every field checks what you type: a number field takes only digits, a value
 out of range (vCPUs above this computer's CPUs, memory above its RAM or not
 in 0.5 GB steps) shows the reason under the field, and **Create** stays
@@ -270,10 +385,15 @@ With a project chosen, **Project as** says how the agent works on it:
   only through `/sync` or `/apply`. Only for git
   repositories (otherwise it is disabled: "Not a git repository").
 - **Folder** — the agent edits the files in your folder directly: nothing is
-  copied and there is no branch to review (the agent's own settings folders,
-  such as an empty `.claude`, may appear in it). Killing or recreating the sandbox
+  copied and there is no branch to review. Killing or recreating the sandbox
   never touches the folder; `/sync`, `/apply` and `/discard` don't apply.
   `/add` has no option for this, so the sheet shows no `/add` line.
+
+Inside the sandbox the project is in a folder of its own,
+`/home/developer/<project>`, and the agent starts there. So agents that ask
+whether you trust a folder (Claude Code, Codex) don't ask: the sandbox is
+created with that folder trusted. Sandboxes created with an earlier version
+keep the project at `/home/developer` until you recreate them.
 
 It starts as Git repo for a git repository and Folder for any other folder;
 a folder that is not a git repository is always used as a folder (also from
@@ -364,7 +484,8 @@ menu (or *Choose conversation* in the menu beside a stopped pane's
 *Start*). It lists the agent's saved conversations in this sandbox, newest
 first: the agent's title for it (or your first message), when it last
 changed, how many messages it has when the agent records that, and
-*Current* on the one the pane runs. *Resume* restarts the agent in the
+*Current* on the one the agent has open (*New conversation* while it has
+saved nothing yet). *Resume* restarts the agent in the
 pane on that conversation (on a stopped pane, it starts the sandbox on
 it); *New conversation* at the top starts a fresh one. Your current
 conversation stays saved. Conversations you never typed into are not
@@ -382,7 +503,9 @@ reopened after it stopped — says so (*Stopped*, or *Failed* with the reason,
 centred in the pane) and offers *Start* (starts it again; the steps show as above — only when it
 can be: a sandbox whose project clone is gone is recreated instead), *Start new
 conversation* (the same, with the agent on a new conversation), *Recreate*
-(when the sandbox can be recreated; asks first), *Show log* and *Close
+(when the sandbox can be recreated; asks first and says what is kept: project
+work goes to its branch, files git ignores such as `.env` do not come back,
+installed packages stay unless the sandbox's disk is damaged and replaced), *Show log* and *Close
 pane*. Its menu offers *Start* instead of *Reconnect*. When you stop,
 kill, remove or recreate a sandbox, its pane says *Stopping <agent>* and
 lists what the stop is doing, each with its time: *Stopping the VM*,
@@ -402,9 +525,44 @@ Stopping, Stopped.
 
 The table lists every sandbox the runtime knows, with lifecycle actions
 (stop, kill, pause, resume, restart, remove) and "prune stopped". Selecting a
-row opens the drawer:
+row opens the drawer beside the table. Its header holds every action:
 
-- **Overview** — metric cards, facts about the sandbox and its recent logs;
+- the name (a long one is cut, its full name in the tooltip), then the
+  state's buttons: **Open terminal**, Restart and Stop while it runs;
+  **Start** when it is stopped (and **Show log** when it failed); **Open
+  terminal** and **Stop** while it starts; **Resume** and Stop when it is
+  paused. Kill stays on the
+  table row and in the ⌘K palette.
+- The buttons follow what the sandbox is really doing. After Stop, Kill or
+  Remove it reads *Stopping* until it has stopped, and nothing else can be
+  asked of it meanwhile, here, in its pane or in the palette; if that takes
+  more than 30 seconds, Kill is offered again. A restart reads *Restarting*
+  until the sandbox runs again. A button that is off says why when you point
+  at it.
+- **Pause** freezes the sandbox: its agent stops where it is and uses no CPU.
+  Its pane reads *Paused* and takes no typing; **Resume** (in the pane, the
+  row or the drawer) goes on from there. Files, uploads, snapshots and forks
+  wait until you resume it.
+- While a snapshot is taken the sandbox reads *snapshotting* and works on. On
+  Linux and Windows it stands still while its disk is copied: its pane then
+  says so and takes no typing. A Stop, Kill or Restart goes ahead and the
+  snapshot is discarded.
+- **•••** (⌘.): Snapshot, Fork, Recreate (sandboxes created in the app),
+  Copy name, Reveal folder (with a project) and Remove. Remove asks first;
+  a running sandbox is stopped first and its project work is saved to its
+  branch before it goes.
+- **×** (Esc) closes the drawer.
+- Under the name, one status line: "Running · up 14 min", "Stopped · exit 0
+  · 2 h ago", "Failed · exit 1 · 3 min ago".
+
+Drag the drawer's left edge to resize it (420–720 px; double-click resets);
+the width is kept for the next launch. Its tabs:
+
+- **Overview** — live CPU, memory and disk with a 2-minute sparkline while
+  it runs, or the **Last run** (how long it ran, when it stopped, exit code,
+  why it failed) when it does not; the image, project (click to copy its
+  path), branch, resources, ports and labels; and the last 20 log lines,
+  also for a stopped sandbox (read from its log file);
 - **Logs** — live, followable;
 - **Files** — browse and preview (up to 1 MiB); drag and drop or *Upload* to
   copy host files in (symlinks are skipped, 100 MB per file);
@@ -414,8 +572,13 @@ row opens the drawer:
 - **Skills** — the same as the Workspace panel's Skills section;
 - **MCP** — the sandbox's MCP servers (see *MCP servers in a sandbox*).
 
-Tabs the runtime does not support are hidden. *Open terminal* sends the
-sandbox to the Workspace.
+Tabs the runtime does not support are hidden, and so are Skills and MCP for
+an agent that can't use them. Skills and MCP show their count and a dot when
+changes are not applied or a server needs Connect or a token (its tooltip
+says which). *Open terminal* sends the sandbox to the Workspace. It is
+also on a sandbox that is still starting (the row's chevron, or the
+drawer's button): its pane shows the start's steps and opens the terminal
+once the sandbox runs, or says why the start failed.
 
 ## Import sandbox.yml
 
@@ -458,7 +621,7 @@ opens a dialog: type an image reference such as `ghcr.io/org/image:tag`
 shows the layers, bytes and a progress bar; you can close it and the pull keeps
 running, with its progress and result shown on the page. Remove and **Prune
 unused** ask first. Removal is refused for an image a running sandbox uses. See
-[Image Cache](../architecture/images.md) for the rules.
+[Image cache](../architecture/images.md) for the rules.
 
 **Volumes** lists, creates, removes and browses the host's volumes
 (`$NANOSB_HOME/volumes`); no sandbox needs to be running. **Create volume**
@@ -486,6 +649,14 @@ key) and choose one per sandbox; only one default may set a variable.
 Changing a value changes it for every sandbox that uses it, from its next
 recreate. Deleting an entry that sandboxes use asks first and names them.
 Provider keys stay in Settings → Provider keys.
+
+The app keeps its data, the encrypted secret store included, in
+`$NANOSB_HOME/desktop` (by default `~/.nanosandbox/desktop`). That folder must
+be a real folder: if it is a link (a symlink, or a junction on Windows), the
+app neither reads nor saves anything there and says so at launch. To fix it,
+move the folder the link points to into its place (replacing the link), or
+point `NANOSB_HOME` at a folder whose `desktop` folder is a real folder.
+`NANOSB_HOME` itself may be a link.
 
 ## Environment
 
@@ -551,10 +722,14 @@ rows to delete them at once (see *Bulk delete*).
   it, and saves nothing then. *Remove* keeps the skills you installed from
   it; to get *Public* back after removing it, add a catalog with its
   address (`https://openskills.space/api/skills`).
-- *Delete* asks first and says how many sandboxes use the skill (deleting
-  several ticked skills at once says how many use any of them). Those
-  sandboxes stop choosing it; a running one keeps its files until its
-  skills are applied.
+- *Delete* asks first. When sandboxes use the skill (or, deleting several
+  ticked skills at once, any of them) it names them and offers two
+  choices: **Delete and restart** removes it from those sandboxes now
+  (their skills are applied and the running ones restart; a stopped one
+  loads the change when it starts; one notification says how it went) and
+  **Delete** only removes it from the store: those sandboxes then show
+  "1 change not applied" in their panel until you apply. A skill no sandbox
+  uses has a single *Delete*.
 
 ### Where catalogs are fetched from
 
@@ -584,13 +759,19 @@ files: the group says "This agent can't use skills yet".
 
 ### Skills in a sandbox
 
-The Workspace's sandbox panel has a **Skills** section below Changed
-files (the Sandboxes drawer has the same as its **Skills** tab). Every
-skill of the Skills page is a row with a checkbox: ticked means the
-sandbox uses it. A tick changes nothing yet: the section says "N changes
-not applied" with *Discard* and *Apply* (it also shows when a skill the
-sandbox uses was edited or updated on the Skills page). *Add skills* adds
-skills to the store if needed and ticks them here.
+The Workspace's sandbox panel has a **Skills** section, its first. It
+lists the skills this sandbox uses, each with a remove button (the x at
+the row's end, "Remove from <sandbox>"); a sandbox with none says "No
+skills in this sandbox.". To use another skill, or one you removed, click
+*Add skills*: it opens on *Installed*, where the skills the sandbox already
+has say "In this sandbox". (The Sandboxes drawer's **Skills** tab lists
+every skill of the Skills page with a checkbox instead: ticked means the
+sandbox uses it.) A remove or a tick changes nothing yet: the panel's
+changes bar (the drawer's tab: the section itself) says "N changes not
+applied" with *Discard* (which brings a removed skill back) and *Apply*
+(it also shows when a skill the sandbox uses was edited, updated or
+deleted on the Skills page). In the panel, one *Apply* writes the skills
+and the MCP servers you changed, and asks once to restart.
 
 *Apply* writes the skill files into the sandbox at once. When it is
 running, the app asks "Restart <name> to load N skill changes?": the agent
@@ -607,10 +788,10 @@ the app can't tell which agent it runs, it changes nothing and says so. When the
 sandbox's skills are applied in another place (the Sandboxes drawer while
 the Workspace panel has unapplied ticks), the other place shows the new
 skills and says "Skills changed elsewhere — review again". A sandbox started from the TUI or the CLI
-(`nanosb apply` included) shows its skill files read-only ("Set by
-sandbox.yml"); one imported with *Import sandbox.yml* is the app's, so its
-skills can be changed here (not a Goose or Aider registry agent with skills
-of its own).
+(`nanosb apply` included) can be managed here too: its own skill files
+show with a `sandbox.yml` chip and stay as they are, and you can add store
+skills beside them and apply. (A Goose or Aider sandbox from outside the
+app stays read-only: its skills share one file.)
 
 
 ## MCP servers
@@ -637,26 +818,97 @@ a default server is given to every sandbox that doesn't untick it.
   (leave it empty to keep it). A Remote server has **Test connection**: the
   app asks the server who it is and how many tools it has, or shows why it
   failed. A Local server is never run on your computer.
-- **Sign-in** — a server that signs in with OAuth (Linear, Sentry, Notion
-  and most hosted servers) needs nothing here: the agent shows a sign-in
-  link the first time it uses it, and Test connection says so. An API key
-  the catalog marks optional can be left empty (the server is added
-  without it); a required one opens the dialog. When the catalog gives a
-  format such as `Bearer <key>`, type only the key.
+- **Connection** — every remote server is checked when you add it (and
+  again when a list shows it a day later); its row then ends in one
+  action, like a connectors list: **Connect**, **Reconnect**, **Add
+  token**, or *Couldn't check* with **Check again** when the server didn't
+  answer. See *Signing in to MCP servers* below. An API key the catalog
+  marks optional can be left empty (the server is added without it); a
+  required one opens the dialog. When the catalog gives a format such as
+  `Bearer <key>`, type only the key.
 - **Catalogs…** — the official registry is built in; add another registry
   by name and URL (it must serve the MCP registry API).
 
-**MCP servers in a sandbox.** Open the panel's **MCP** count (or the
-Sandboxes drawer's **MCP** tab, or the *MCP servers* group of New sandbox)
-and tick the servers the sandbox should use. Ticks wait until **Apply**,
-which changes only the MCP part of the agent's config file (the agent's own
-settings stay); a running sandbox then asks to restart so the agent loads
-them. Servers set by an imported `sandbox.yml` are shown read-only. Aider
+**MCP servers in a sandbox.** The panel's **MCP servers** section lists
+the servers the sandbox uses, each with a remove button; *Add servers*
+adds one (also one you removed: it opens on *Installed*). A sandbox with
+none says "No MCP servers in this sandbox.". The Sandboxes drawer's **MCP**
+tab and the *MCP servers* group of New sandbox list every server with a
+checkbox instead. Changes wait until **Apply**, which changes only the MCP
+part of the agent's config file (the agent's own settings stay); a running
+sandbox then asks "Restart <name> to load N MCP changes?" so the agent
+loads them, for a removed server as for an added one (a stopped one loads
+them when it starts). *Delete* on the MCP servers page works like the
+Skills page's: when sandboxes use the server it names them and offers
+**Delete and restart** or **Delete**. Servers set by `sandbox.yml` are shown read-only with a `sandbox.yml`
+chip; you can add store servers beside them in any sandbox, also one
+started from the TUI or the CLI. Aider
 and the oh-my agents can't use MCP servers; Codex, Goose and OpenCode skip
-*Remote · SSE* servers, and the row says so.
+*Remote · SSE* servers. A row with a problem like this shows a warning
+icon; hover it (or focus it with the keyboard) to read why.
 
 A secret value is written into the agent's config file inside the sandbox
 when it is created or applied; that file is readable only by you.
+
+### Signing in to MCP servers
+
+Most hosted MCP servers (Linear, Sentry, Notion, …) sign in with OAuth.
+Nanosandbox signs in **once, in the app on your Mac**, and every sandbox's
+agent then uses the server through the app: nothing asks you to sign in
+inside a sandbox, and no token is stored in one.
+
+- **Connect** — on the server's row (the MCP servers page's *Connection*
+  column, or the server's row in a sandbox's list). Your browser opens on
+  the server's sign-in page; approve access there. The browser tab then
+  says "Signed in. You can close this tab.", the row says *Connected* and
+  a notification says "Connected to <name>". Running sandboxes don't
+  restart: their agent uses the server on its next request.
+- **Cancel** — while the browser is open the row says *Connecting*, with
+  **Cancel** beside it. Cancel stops waiting (after 5 minutes the app stops
+  on its own); the row goes back to Connect, or to Reconnect if the server
+  was signed in before. Removing the server from a sandbox whose row
+  started the sign-in cancels it too.
+- **Ignore** — in a sandbox's list, the row's More menu has **Ignore** to
+  stop asking about a server you don't want to connect. The action
+  disappears from every sandbox's list; the MCP servers page keeps it, and
+  editing the server's URL or headers brings it back.
+- **Add token** — for a server that wants an API key instead of a sign-in:
+  the server's settings open on its headers; type the token there (tick
+  **Secret**).
+- **Reconnect** — when a sign-in ran out (the server refused to renew it).
+  It opens the browser again. Each sign-in registers the app again with
+  the server, unless you use your own OAuth app.
+- **Try again** — beside *Couldn't refresh*, when the app could not renew a
+  sign-in because the server or your network had a problem. Your sign-in
+  is kept; Try again renews it now (hover *Couldn't refresh* for the
+  reason). Right after the app starts, OAuth rows show no action for a
+  moment, until its sign-in proxy is ready.
+- **Disconnect** — on the MCP servers page, point at *Connected* to show
+  **Disconnect**. It deletes the app's sign-in; agents then get an error
+  from that server until you connect again. Sandboxes need no change.
+
+A server that doesn't let apps register themselves (GitHub, for example)
+needs your own OAuth app: in the server's settings choose **Use my own OAuth
+app** and enter its Client ID (and Client secret, if it has one), with
+`http://127.0.0.1/callback` as the app's callback. The app listens on a
+random loopback port each time it signs in, so the provider must accept any
+port on a loopback callback (RFC 8252 asks providers to); one that only
+accepts the exact port you registered won't work. Or use a token header
+instead.
+
+**Good to know:**
+
+- Keep the app open: OAuth servers work only while it runs. When you close
+  it, agents get "connection refused" for those servers; reopen it and they
+  work again, with no sandbox restart.
+- A sandbox reaches the app at `192.168.127.254`, through `gvproxy`. A
+  sandbox started without `gvproxy` can't use signed-in servers.
+- Your sign-ins are kept in the app's encrypted secret store and belong to
+  the server, not to a sandbox: one sign-in serves every sandbox.
+- Editing a signed-in server's headers takes effect on the agent's next
+  request; changing its URL's path needs **Apply** on the sandboxes that
+  use it. The app adds your sign-in to every request to the server's
+  address (any path on it), as older SSE servers need.
 
 ## Bulk delete
 
@@ -718,12 +970,9 @@ matching setting and highlights it. Everything you change is saved at once in
   Deleting the key file makes the vault unreadable; **Reset secret store**
   deletes both, after a confirm, and every saved key then shows *Missing*.
   If the store can't be read (a changed file, a missing key), Settings says
-  why and nothing is saved over it until you reset it. Keys and secrets
-  earlier versions kept in your macOS Keychain (Secret Service on Linux) are
-  imported once on the first launch (macOS may ask one last time; the app
-  keeps working meanwhile); if that fails you're told, and **Import from
-  Keychain** tries again. Without a keychain (Linux with no Secret Service)
-  there is simply nothing to import.
+  why and nothing is saved over it until you reset it. The app doesn't use your
+  macOS Keychain (or Secret Service on Linux): keys an earlier version kept
+  there aren't imported, so set them again here.
 - **Runtime & storage** — the runtime the app is connected to (state,
   version, protocol, whether the app started it or it was already running,
   last restart, socket, capabilities; the runtime is shared with the CLI, TUI
@@ -757,6 +1006,9 @@ automatically** to stop it), and **Check now** checks at once.
 - **Linux `.deb`** (or an app in a folder you can't write to). The app only
   tells you that a new version is available and shows the command that
   installs it, with **Copy**.
+- **Windows.** The app does not update itself yet: About says so, and you
+  install the next version's `nanosandbox-desktop-windows-amd64-setup.exe`
+  over this one.
 - **Your sandboxes keep running** across the restart. The new version
   installs its own runtime next to the old one, shows *Updating
   Nanosandbox* on its startup screen, and removes the old runtime once no

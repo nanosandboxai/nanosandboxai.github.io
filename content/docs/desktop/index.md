@@ -30,7 +30,7 @@ rebuilds the grid and reattaches every pane whose sandbox still runs.
 | macOS Apple Silicon (arm64) | Supported — `.dmg` |
 | Linux x86_64 (KVM) | Supported — `.deb`, `.AppImage` |
 | Linux arm64, macOS Intel | No release build |
-| Windows | Not supported |
+| Windows 11 x64 | Supported — per-user `-setup.exe` (unsigned); verified end to end (installer, runtime install, sandboxes, terminal, skills and MCP) on a Windows 11 x64 test machine |
 
 ## Install
 
@@ -61,12 +61,44 @@ it without `sudo`:
 installer writes nothing under `~/.nanosandbox`; the app installs its runtime
 there on first launch.
 
+On **Windows 11 x64**, run the PowerShell installer as your normal user (no
+administrator rights):
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://github.com/nanosandboxai/nanosandbox/releases/latest/download/install-desktop.ps1 | iex"
+```
+
+If that URL answers 404 (GitHub's "latest" release can be an `sdk-v*` one),
+use the versioned form, e.g.
+`irm https://github.com/nanosandboxai/nanosandbox/releases/download/v0.4.0/install-desktop.ps1 | iex`.
+
+It checks `nanosandbox-desktop-windows-amd64-setup.exe` against
+`checksums-desktop.sha256` the same way and runs it silently. The app goes to
+`%LOCALAPPDATA%\Nanosandbox` with a **Nanosandbox** entry in the Start menu.
+The installer is not signed yet, but a download made by the script gets no
+SmartScreen prompt. Set `$env:NANOSB_VERSION = '0.4.0'` first to install a
+given release. Windows on Arm64 and Windows 10 are refused. If the Windows
+Hypervisor Platform feature is off, the script shows the command that turns
+it on (`Enable-WindowsOptionalFeature -Online -FeatureName
+HypervisorPlatform -All`, as administrator, then restart Windows) and asks
+whether to run it for you in an administrator window (say no, or decline the
+prompt, and the app stays installed). Quit the app before
+you run the installer again to update it.
+
 To uninstall (sandboxes, images and the CLI are kept; add
 `PURGE_DESKTOP_DATA=1` to also remove the app's own data in
 `~/.nanosandbox/desktop`, including its saved keys):
 
 ```bash
 curl -fsSL https://github.com/nanosandboxai/nanosandbox/releases/latest/download/uninstall-desktop.sh | bash
+```
+
+On Windows (quit the app first; add `-RemoveData` when running the file, or
+set `$env:PURGE_DESKTOP_DATA = '1'`, to also remove
+`%USERPROFILE%\.nanosandbox\desktop`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://github.com/nanosandboxai/nanosandbox/releases/latest/download/uninstall-desktop.ps1 | iex"
 ```
 
 ### Download an installer instead
@@ -85,6 +117,13 @@ From the [latest release](https://github.com/nanosandboxai/nanosandbox/releases/
   user needs read and write access to `/dev/kvm`, as for the CLI. The app
   checks it before it starts the runtime; if you lack access, run
   `sudo usermod -aG kvm $USER`, then log out and back in.
+- **Windows 11 x64:** `nanosandbox-desktop-windows-amd64-setup.exe`,
+  a per-user installer (no administrator rights). It is not signed yet, so
+  when downloaded in a browser SmartScreen shows "Windows protected your PC": choose *More info → Run
+  anyway* after checking the file against `checksums-desktop.sha256`. Windows
+  Hypervisor Platform must be on, as for the CLI; the app checks it at
+  launch. The app does not update itself on Windows yet: install the next
+  version's `-setup.exe` over this one.
 
 The runtime (`nanosb-runtime`, gvproxy, libkrunfw and the guest exec agent) is
 **bundled**, and the app manages it — no separate install step. The app
@@ -147,7 +186,6 @@ a helper that could not listen there.
 
 ## Known limitations
 
-- Not yet live-verified end to end on a microVM.
 - Terminal output can mangle a multi-byte character split across two reads
   inside the guest (a guest exec-agent fix is planned).
 - On macOS, apps started from Finder or the Dock do not see variables exported
