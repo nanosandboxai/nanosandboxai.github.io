@@ -10,6 +10,7 @@ order: 3
 | --------------------------- | ----------------- | ------------------ |
 | macOS Apple Silicon (arm64) | HVF               | **Stable**         |
 | Linux (x86_64 / arm64)     | KVM               | **Supported** (x86_64 live-verified; arm64 built) |
+| Windows 11 x64              | Windows Hypervisor Platform (WHP) | **Supported** (live-verified on Windows 11 x64) |
 
 ## macOS Requirements
 
@@ -24,14 +25,7 @@ order: 3
 
 ### Runtime Dependencies
 
-Install libkrun via Homebrew:
-
-```bash
-brew tap slp/krun
-brew install libkrun
-```
-
-The [installer script](./installation.md) handles this dependency automatically.
+libkrun is built into `nanosb`. The [installer script](./installation.md) installs the rest of the runtime (libkrunfw, gvproxy and the guest exec agent) and codesigns `nanosb` with the hypervisor entitlement.
 
 ### Source Build Dependencies
 
@@ -47,11 +41,28 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 
 Linux support targets KVM-based virtualization. Requirements:
 
-- Linux kernel 5.10+ with KVM enabled
-- x86_64 (live-verified) or arm64 architecture
-- libkrun built for your distribution
+- Linux kernel 4.16 or later with KVM enabled; `/dev/kvm` must be readable and writable by your user (`sudo usermod -aG kvm $USER`, then log out and in)
+- x86_64 (live-verified) or arm64 architecture (same code path, not yet exercised live)
+- libkrun is built into `nanosb`; the installer adds libkrunfw and gvproxy
 
 Linux binaries are published with every release. See the [releases page](https://github.com/nanosandboxai/nanosandbox/releases) for the current version.
+
+## Windows Requirements
+
+| Requirement | Why |
+| --- | --- |
+| Windows 11, build 22000 or later | WHP features libkrun uses |
+| x64 (AMD64) processor | Arm64 is not supported |
+| Virtualization (Intel VT-x / AMD-V) enabled in UEFI/BIOS | WHP needs it |
+| The **Windows Hypervisor Platform** optional feature | runs the microVMs |
+| This user can create a WHP partition | no administrator rights at run time |
+| 2 GiB free at the nanosandbox home (10 GiB recommended) | images and sandbox disks |
+
+`nanosb-win-setup check` (run by the installer) and `nanosb doctor` check these. Turning on the Windows Hypervisor Platform is the only administrator step, once per machine (then restart Windows):
+
+```powershell
+Enable-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform -All
+```
 
 ## Environment Variables
 

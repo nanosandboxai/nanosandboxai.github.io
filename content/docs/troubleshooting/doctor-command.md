@@ -64,6 +64,22 @@ On Linux, a `/dev/kvm` you cannot use prints the command that gives you access:
       sudo usermod -aG kvm $USER
 ```
 
+### On Windows
+
+On Windows 11 x64 the same list holds the runtime's own checks, each with its fix: the machine checks that `nanosb-win-setup check` also runs (Windows build, x64 architecture, virtualization in the firmware, the Windows Hypervisor Platform feature, and whether this user can create a WHP partition), the WHP support files, the guest init and free disk space. Passed checks are listed too.
+
+| Check | Failure | Fix |
+| --- | --- | --- |
+| `windows_build` | older than build 22000 | Upgrade to Windows 11 |
+| `arch` | not x64 | Windows on Arm is not supported |
+| `firmware_virtualization` | VT-x / AMD-V disabled | Enable "Virtualization Technology" / "SVM Mode" in UEFI/BIOS, restart |
+| `hypervisor_platform` | the feature is off, or installed but the hypervisor is not running | Turn it on (`Enable-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform -All`, as administrator), then restart Windows |
+| `whp_partition` | creating a partition fails | Another hypervisor product or a Device Guard policy blocks WHP for this user; check them, restart |
+| `deps` | `krun.dll`, `libkrunfw.dll` or `gvproxy.exe` missing | Reinstall with `install.ps1` |
+| `disk` | under 2 GiB free (warns under 10 GiB) | Free space, or set `NANOSB_HOME` to another drive |
+
+`nanosb doctor` reports `WHP support files missing from <dir> (set NANOSB_DEPS_DIR)` when `krun.dll`, `libkrunfw.dll` or `krun-init` are not next to the executable: reinstall, or point `NANOSB_DEPS_DIR` at the folder that has them.
+
 ## Installations
 
 After the checks, `nanosb doctor` lists the two [installations](../getting-started/installation.md#cli-and-desktop-app-side-by-side) that can share `$NANOSB_HOME`: the `nanosb` command's own version, and the desktop app's newest runtime version in `$NANOSB_HOME/desktop/runtime/` (or `not installed`).
@@ -185,7 +201,7 @@ The output keeps the earlier keys and adds `checks` and `installations`:
 | `checks` | Every check: `id`, `name`, `status` (`ok`, `warn` or `fail`), `message`, `fix`, `command` (`null` when there is none) |
 | `installations` | `cli` (the `nanosb` version), `desktop` (the desktop app's runtime version, or `null`), `warnings` (the sharing warnings) |
 
-The check ids are `platform`, `hypervisor`, `kvm`, `libkrunfw`, `gvproxy`, `exec_agent` and `entitlement`.
+The check ids are `platform`, `hypervisor`, `kvm`, `libkrunfw`, `gvproxy`, `exec_agent` and `entitlement` (on Windows, the runtime's own ids, such as `windows_build`, `hypervisor_platform` and `disk`).
 
 ```json
 {

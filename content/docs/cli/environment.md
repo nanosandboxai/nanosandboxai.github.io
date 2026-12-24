@@ -35,6 +35,10 @@ curl -fsSL https://github.com/nanosandboxai/nanosandbox/releases/latest/download
 | `NANOSB_DESKTOP_APPS_DIR` | `/Applications`, else `~/Applications` | macOS: folder to install `Nanosandbox.app` into. |
 | `NANOSB_DESKTOP_FORMAT` | `appimage` | Linux: `appimage` or `deb`. |
 
+On Windows, `install-desktop.ps1` reads `$env:NANOSB_VERSION` the same way;
+`uninstall-desktop.ps1` takes `-RemoveData` (or `$env:PURGE_DESKTOP_DATA =
+'1'`) to also remove `%USERPROFILE%\.nanosandbox\desktop`.
+
 `uninstall-desktop.sh` reads `NANOSB_HOME` (or `NANOSANDBOX_HOME`) and
 `PURGE_DESKTOP_DATA` (`1` removes the app's own data in
 `$NANOSB_HOME/desktop`, `0` keeps it, without asking). See
@@ -54,7 +58,12 @@ curl -fsSL https://github.com/nanosandboxai/nanosandbox/releases/latest/download
 | `NANOSB_LOG` | `warn` | File log level: `debug`, `info`, `trace`, `warn`, or `error`. `--verbose` enables debug on stderr. |
 | `NANOSB_BINARY_PATH` | current executable | `nanosb` binary used to spawn the supervisor. |
 | `NANOSB_REGISTRY_PATH` | `~/.nanosandbox/registries` | Agents/registry directory; falls back to a sibling `../registries`. |
-| `NANOSB_GUEST_BIN_DIR` | `$NANOSB_HOME/guest-bin` | Directory holding the guest `exec-agent`. |
+| `NANOSB_GUEST_BIN_DIR` | `$NANOSB_HOME/guest-bin` | Directory holding the guest `exec-agent`. On Windows the installed `bin\exec-agent` next to `nanosb.exe` is used when that is empty. |
+| `NANOSB_DEPS_DIR` | the helper's own folder | Windows: folder holding the WHP support files (`krun.dll`, `libkrunfw.dll`, `krun-init`). |
+| `NANOSB_IMAGE_MAX_AGE_SECS` | `3600` | How long a sandbox start uses a cached image tag without asking the registry again (seconds; `0` = always ask). `nanosb pull` always asks. |
+| `NANOSB_GUEST_WAIT_SECS` | `90` | How long a start waits for the guest agent to answer before it fails (seconds). |
+| `NANOSB_SESSION_IDLE_SECS` | `3600` | How long a detached interactive agent session keeps running in the guest before it is killed (seconds; `0` = never). |
+| `NANOSB_EXEC_PROTOCOL` | *(unset)* | Set to `1` to never offer exec channel v2 to the guest agent (compatibility escape hatch; disables persistent sessions). |
 | `NANOSB_RUNTIME_DIR` | *(unset)* | One runtime installation's own folder, with `bin/`, `libs/` and `guest-bin/`. See [Runtime folder](#runtime-folder-nanosb_runtime_dir). |
 | `NANOSB_BOOT_ENV` | *(internal)* | JSON boot-env payload set by the deploy planner; do not set. |
 

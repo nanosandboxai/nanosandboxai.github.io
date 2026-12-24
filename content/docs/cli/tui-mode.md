@@ -58,6 +58,46 @@ Run 'nanosb doctor' for full details.
 A failed check stops the TUI before it opens. Warnings (for example a missing
 gvproxy) are shown and the TUI still starts (`Ready. Starting TUI...`).
 
+## Start-up progress
+
+While a new panel's sandbox starts, the panel's loading line names the boot
+phase it is in, so a slow start (a large image pull, a cold root filesystem)
+shows where the time goes instead of a fixed "Booting microVM...". The line
+reads `Booting microVM: <phase>` or `Booting microVM: <phase> (<detail>)` and
+moves through the phases in order:
+
+| Loading line | What is happening |
+|---|---|
+| `Booting microVM: Checking resources...` | The host checks it has room for the sandbox (CPU / memory admission) and starts its supervisor |
+| `Booting microVM: Image (cached)...` | The agent image is already in the local image cache |
+| `Booting microVM: Image (pulling <ref> 45/120 MB)...` | The image is being pulled; the megabytes update a few times a second |
+| `Booting microVM: Root filesystem...` | The sandbox's root filesystem is prepared from the image |
+| `Booting microVM: Network...` | The VM configuration, mounts and network sidecar are set up |
+| `Booting microVM: Starting microVM...` | The VM process starts and the guest kernel boots |
+| `Booting microVM: Guest boot...` | Waiting for the agent inside the guest to answer |
+
+When the guest answers, the panel switches to the agent's terminal as before.
+If the sandbox fails to start, the panel shows the error in place of the
+loading line, as soon as it happens: when the VM exits during boot (for
+example because it cannot load `libkrunfw`), the supervisor stops waiting for
+the guest at once and records why in `state.json` (`failure`: the phase and
+the VM's last log lines), and the panel shows that reason instead of waiting
+out the guest's limit (90 seconds; set `NANOSB_GUEST_WAIT_SECS` to change
+it). A VM that runs but whose guest agent never answers fails after that
+limit with "the guest agent did not answer within 90 s" and the VM's last
+lines, instead of showing as running. While a sandbox
+starts, `nanosb stop` already works: the start ends at once (or as
+soon as the image pull or boot step under way returns) and the sandbox is
+stopped. Phases that finish instantly may not appear; a sandbox started
+by an older runtime shows `Booting microVM: Checking resources...` until it is
+running.
+
+The phase comes from the sandbox's `state.json` (`boot`: the phase id, its
+detail and, while pulling, the bytes), which the supervisor writes while the
+sandbox is `starting`; the Nanosandbox desktop app shows the same phases in its
+start-up checklist. No command, flag, `sandbox.yml` field or environment
+variable changed.
+
 ## Agent Tabs
 
 Each sandbox is shown as an **agent tab**. A horizontal tab strip runs across the top of the main area — one tab per sandbox, labelled with a status dot and the agent name — and the active tab's panel fills the area below it. The sandbox sidebar stays docked on the right.
@@ -137,7 +177,7 @@ Type a slash command in any active panel to control the TUI.
 | `/restart [target]` | Re-boot a sandbox in place |
 | `/pause [target]` | Freeze a running sandbox |
 | `/resume [target]` | Thaw a paused sandbox |
-| `/kill [panel]` | Kill (destroy) a sandbox and remove its panel |
+| `/kill [panel]` | Kill (destroy) a sandbox and remove its panel; waits for the sandbox to stop before its clone is saved (`--keep-clone` leaves the clone) |
 | `/zoom` | Toggle zoom (maximize/minimize) for the focused panel |
 | `/reconnect` | Reconnect the focused panel's terminal; if the sandbox stopped, redeploy it from its saved config first |
 | `/copy` | Copy focused panel content to system clipboard |
@@ -217,14 +257,24 @@ Validation has **two severities**, because most modern coding agents support
 | **Advisory** | The agent supports browser sign-in. The TUI shows the missing variable as a hint but **lets the agent start**. The agent's sign-in flow opens the provider's authorization URL in your host browser automatically. |
 | **Blocking** | The agent has no interactive sign-in path. Missing credentials would leave a dead panel whose only symptom is an opaque exit code, so `/add` is **rejected** before the sandbox starts. |
 
-All built-in agents except the three `oh-my-*` harnesses (`claude`, `codex`,
-`goose`, `gemini`, `cursor`, `opencode`, `aider`, `crush`) support browser
-sign-in, so for them validation is **advisory**: you can start the panel with no
-credentials and sign in through the browser. The `oh-my-*` agents
-(`oh-my-openagent`, `oh-my-codex`, `oh-my-claude`) have **no browser sign-in
-path**, so their validation is **blocking**: `/add` is rejected until the
-required API key is present. Custom images (`--image`) are not validated — they
-may have their own credential requirements.
+A missing key is **advisory** (a hint; the panel still starts) for the agents
+that can sign in or set up keys inside the agent: `claude`, `codex`, `cursor`,
+`goose`, `opencode`, `crush`, `aider` (browser sign-in, the TUI opens the
+sign-in URL) and `oh-my-openagent` (OpenCode-based: set a key per provider in
+its own UI). It is **blocking** for `oh-my-codex` and `oh-my-claude`, which
+cannot start without their API key, and for `gemini`: Google ended Gemini CLI
+sign-in for personal Google accounts on 2026-06-18, so it needs
+`GEMINI_API_KEY` (Gemini API), or `GOOGLE_API_KEY` with `GOOGLE_CLOUD_PROJECT`
+or `GOOGLE_GENAI_USE_VERTEXAI=true` (Vertex AI). Then the sandbox's
+`~/.gemini/settings.json` gets `security.auth.selectedType` (`vertex-ai` for
+that Vertex setup, else `gemini-api-key`; a `GOOGLE_API_KEY` alone selects
+nothing), so Gemini CLI starts without its auth menu. A type the user picked
+is kept; one of these two follows the keys when they change. A headless start
+always needs a key. An interactive `goose` panel with no provider set
+(`GOOSE_PROVIDER`) or saved in the sandbox's goose config opens
+`goose configure` first, then the session; headless Goose never runs
+`goose configure`. Custom images (`--image`) are not validated — they may have
+their own credential requirements.
 
 The browser sign-in flow auto-opens URLs for these providers:
 
@@ -232,7 +282,7 @@ The browser sign-in flow auto-opens URLs for these providers:
 |---|---|
 | `claude` | `claude.ai`, `claude.com`, `platform.claude.com`, `auth.anthropic.com`, `console.anthropic.com` |
 | `codex` | `auth.openai.com`, `login.live.com`, `login.microsoftonline.com` |
-| `gemini` | `accounts.google.com`, `oauth2.googleapis.com` |
+| `gemini` | `accounts.google.com`, `oauth2.googleapis.com` (Workspace / Code Assist sign-in only; the TUI still requires a Gemini key) |
 | `cursor` | `cursor.com`, `www.cursor.com`, `authenticator.cursor.sh`, `cursor.sh` |
 | `goose` | `block.github.io`, `goose.ai` |
 | `opencode` | `opencode.ai`, `auth.opencode.ai` |
@@ -249,12 +299,12 @@ with arbitrary tabs.
 | `claude` | `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` | advisory |
 | `codex` | `OPENAI_API_KEY` or `CODEX_API_KEY` | advisory |
 | `goose` | `GOOSE_PROVIDER` + `GOOSE_MODEL` + one provider key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`, or `OPENROUTER_API_KEY`) | advisory |
-| `gemini` | `GEMINI_API_KEY` or `GOOGLE_API_KEY` | advisory |
+| `gemini` | `GEMINI_API_KEY`, or `GOOGLE_API_KEY` with `GOOGLE_CLOUD_PROJECT` or `GOOGLE_GENAI_USE_VERTEXAI=true` | blocking |
 | `cursor` | `CURSOR_API_KEY` | advisory |
 | `opencode` | one of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY` | advisory |
 | `aider` | one of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` | advisory |
 | `crush` | one of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY` | advisory |
-| `oh-my-openagent` | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `OPENROUTER_API_KEY` | blocking |
+| `oh-my-openagent` | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `OPENROUTER_API_KEY` (or a key set in its own UI) | advisory |
 | `oh-my-codex` | `OPENAI_API_KEY` or `CODEX_API_KEY` | blocking |
 | `oh-my-claude` | `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` | blocking |
 
@@ -330,7 +380,7 @@ Set both explicitly to use a different model.
 | `/logs [n]` | Show the sandbox console log tail |
 | `/mounts` | Show the focused panel's mounts |
 | `/disk` | Show nanosb state disk usage |
-| `/gc [--dry-run]` | Reclaim disk (dead dirs, orphan clones) |
+| `/gc [--dry-run]` | Reclaim disk (dead dirs, orphan clones). A sandbox dir is removed only when its supervisor is proven gone (stopped; crashed and unchanged for 10 minutes; or never started), never while its `control.sock` answers; see [`nanosb gc`](./commands.md#nanosb-gc) |
 
 ### Session & UI
 
@@ -343,8 +393,8 @@ Set both explicitly to use a different model.
 | `/theme [name]` | Switch or list TUI colour themes |
 | `/clearhistory` | Clear the command history |
 | `/help` | Show help text |
-| `/quit` (or `/q`) | Exit the TUI (sandboxes keep running) |
-| `/destroy` | Destroy all sandboxes, remove session state, and exit |
+| `/quit` (or `/q`) | Suspend the session and exit: stops its sandboxes (waiting for each to stop before its clone is saved) and saves the session, so `nanosb -r` redeploys it |
+| `/destroy` | Destroy all sandboxes, remove session state, and exit (waits for each sandbox to stop before its clone is saved) |
 
 ### Available Themes
 
@@ -357,6 +407,66 @@ Set both explicitly to use a different model.
 /theme nord
 ```
 
+## Project clones
+
+`/add <agent> --project <path>` gives the sandbox its own clone of the
+project (`git clone --local`, on a `nanosb/<id>` branch), and that clone is
+what the sandbox mounts at `/home/developer`. The agent's edits stay in the
+clone: your folder changes only when you bring them over with `/sync` (fetches
+the agent's commits to `refs/nanosb/<id>`) or `/apply`. `/diff`, `/status`
+and `/discard` work on the clone. A folder that is not a git repository is
+mounted directly instead (`/add` says "Not a git repository — the agent works
+in the folder directly."), so nothing the agent does there is lost at `/kill`.
+A panel from `sandbox.yml` whose `project:` is such a folder says the same; one
+with `workspace.mode: shared` says "Shared workspace — the agent works in the
+folder directly.". Note that `nanosb apply` (and the desktop's Import
+sandbox.yml) is different: it mounts a `project:` folder directly, with no
+clone, whatever `workspace.mode` says.
+For a folder holding several repositories, the top-level files are copied into
+the clone: changes to them are not carried back. A symlink, a file over 50 MB,
+one that is not a regular file, or one past 200 MB of top-level files in all is
+left out; a line names each with the reason ("Not copied into the sandbox:
+big.bin (over 50 MB), link.txt (a symlink)"). `/restart` of a sandbox whose
+clone was removed says "This sandbox's project clone was removed; recreate the
+sandbox." 
+
+At teardown (`/kill`, `/destroy`, a sandbox that ended) each clone is
+auto-committed and its branch fetched back to `refs/nanosb/<id>`. If the agent
+left a clone on another branch or a detached HEAD with commits the branch
+lacks, that HEAD is saved too, under a new `refs/nanosb/<id>-moved-<n>` (never
+an existing ref), and the kill message says so. So is the HEAD of a clone whose
+branch the agent renamed or deleted, and every other branch and stash with
+commits of its own. A clone whose work could not be saved is kept with its
+panel (the message names its path and why) while the other repositories of a
+multi-repo project are still saved and removed. `/kill` tries again;
+`/kill --keep-clone` removes the panel and leaves the clone, which nothing but
+`nanosb cleanup` removes then (`nanosb cleanup --clone <path>` for that one,
+also after the project was moved: run it in the project folder or add
+`--project`; `--no-limits` also saves one that is too large for a normal save,
+or takes too long). While a `/kill` waits for its sandbox, Ctrl+C quits. The
+save runs in the background: while it does, Esc stops it, and the panel goes
+with its clone kept as it is (what was saved stays saved). `/diff` and
+`/status` also run in the background. `/branches` and `nanosb cleanup` list
+the saved work under `refs/nanosb/` too.
+Files in Git LFS are saved with their content. Merge such work, or give it a
+branch (`git branch <name> refs/nanosb/<id>`), before you run `git lfs prune`,
+which later removes content that only `refs/nanosb/*` points to.
+`nanosb cleanup` and `nanosb gc` save leftover clones the same way: the
+sandbox's branch (its `nanosb.branch` label, else `nanosb/<id>`) to
+`refs/nanosb/<branch>` when that ref is new or moves forward, otherwise (and
+for a moved HEAD) a new `-moved-<n>` ref, never a ref named after the clone's
+HEAD; a clone they cannot fully save is kept and listed. `nanosb gc` skips
+clones the desktop app's panes hold.
+Clones live in `$NANOSB_HOME/clones` (default `~/.nanosandbox/clones`);
+with a custom `NANOSB_HOME`, clones made before this release stay in
+`~/.nanosandbox/clones`, and `nanosb cleanup` / `nanosb gc` look in both.
+A deferred `/sync` (single or multi-repo) fetches the clone's own branch name;
+a clone the agent moved off it is not synced, and `/sync` says where it is.
+
+Behaviour change: earlier builds mounted the project folder itself (the clone
+was created but not used), so agents edited your folder directly. Sandboxes
+created by those builds keep their old mount until they are recreated.
+
 ## Mouse Support
 
 The TUI supports mouse interaction:
@@ -367,7 +477,7 @@ The TUI supports mouse interaction:
 
 ## Session Management
 
-Sessions persist across TUI restarts within the same project directory. When you exit the TUI, running sandboxes continue in the background.
+Sessions persist across TUI restarts within the same project directory. When you exit the TUI with `/quit`, it stops the session's sandboxes first (their agents write to the clones until then), keeps the clones and saves the session, so `nanosb -r` redeploys it.
 
 Session startup is explicit:
 
@@ -379,7 +489,7 @@ Use `nanosb sessions` to list saved sessions for the current project.
 
 A panel that was used in a previous session and recorded a native agent session id is relaunched with that id, so the agent conversation continues instead of starting fresh. This applies to agents whose session store is readable from the sandbox state (currently Codex, via its `~/.codex/sessions` rollouts); agents without a detected id start a new conversation.
 
-To explicitly stop all sandboxes when exiting, use `/destroy` which removes all sandboxes and cleans up session state.
+To remove all sandboxes when exiting, use `/destroy`, which also tears down their clones (work saved first) and cleans up session state.
 
 ```bash
 # List saved sessions for current project
