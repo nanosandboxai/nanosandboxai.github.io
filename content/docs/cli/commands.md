@@ -131,6 +131,10 @@ nanosb exec --shell my-sandbox "npm test && echo done"
 nanosb exec -t my-sandbox "bash"
 ```
 
+`nanosb exec` streams the command's output, so `nanosb exec … > file` works
+for any size. A buffered exec over the protocol or an SDK answers an error
+past 64 MB of output; the streaming call (`exec_stream`) has no limit.
+
 ## nanosb ps
 
 List sandboxes.
@@ -175,24 +179,36 @@ nanosb resume <sandbox>
 Restart a sandbox from its saved config (recreate).
 
 ```bash
-nanosb restart <sandbox> [--allow-no-env]
+nanosb restart <sandbox> [--allow-no-env] [--new-disk]
 ```
 
 | Flag | Description |
 |---|---|
 | `--allow-no-env` | Restart even when env/secrets cannot be re-resolved (boots keyless) |
+| `--new-disk` | Give a sandbox whose own disk is damaged a new one |
+
+A sandbox's writable disk has an ext4 journal, so a sandbox that is killed or
+whose VM crashes starts again with a sound disk. If the guest finds its disk
+damaged, the start fails and says so; `nanosb restart --new-disk <sandbox>`
+(or Recreate in the desktop app) then gives it a new one. Installed packages
+and other files on the disk are lost; its `state/` (conversations, sign-ins)
+and its project stay. Only a damaged disk is ever replaced: it is kept as
+`rw-damaged.ext4` in the sandbox's folder until the sandbox runs on the new
+one, and put back if it does not start. If that is cut short, the same command
+goes on with the kept disk.
 
 ## nanosb rm
 
 Remove a sandbox. Alias: `nanosb delete`.
 
 ```bash
-nanosb rm [-f] <sandbox>
+nanosb rm [-f] [--discard-unsaved] <sandbox>
 ```
 
 | Flag | Description |
 |---|---|
 | `-f, --force` | Force removal (stop it first if running) |
+| `--discard-unsaved` | Windows: remove it also when its last stop could not save work that only the sandbox's disk holds (that work is lost) |
 
 ## nanosb logs
 
@@ -231,6 +247,25 @@ nanosb apply [-f <file|dir>] [--prune] [--force] [--dry-run] [--sandbox <name>]
 | `--dry-run` | Show what would change without applying |
 | `--sandbox <name>` | Apply only the named sandbox |
 
+`nanosb apply` compares each entry with the config hash its running or stopped
+sandbox recorded: *created* (no state), *recreated* (config changed, or
+`--force`), *started* (stopped, unchanged) or *unchanged* (running,
+unchanged).
+
+**Behaviour change (0.4.0):** the config hash no longer includes the env
+values (they travel in the boot env, never in the config) or the desktop app's
+`nanosb.*` labels, so a running sandbox whose entry sets `env:` / `env_file`
+is now *unchanged* instead of always being stopped and recreated. Env changes
+are still detected: the recorded hash is the config hash plus an HMAC-SHA256
+of the sorted env map keyed by a per-sandbox random salt
+(`<sandbox dir>/env.salt`), so `state.json` never holds env values, and an
+entry whose env changed is *recreated*. A sandbox created before this has no
+salt yet: its env counts as unknown (never a spurious recreate) until its next
+recreate or start creates the salt. Upgrading does **not** recreate existing
+sandboxes (apply also accepts the hash a pre-upgrade supervisor recorded),
+except a sandbox the desktop app created before this change: a CLI apply of
+the same file recreates it once.
+
 ## nanosb describe
 
 Show a sandbox's state, resolved config, and mounts.
@@ -247,8 +282,21 @@ Check runtime prerequisites.
 nanosb doctor
 ```
 
+`nanosb doctor`, the TUI's check before it opens and the desktop app's
+startup screen run **one set of checks**: the platform and architecture, its
+virtualization (Hypervisor.framework, or a `/dev/kvm` you can read and write),
+libkrunfw, gvproxy, the guest exec agent and the hypervisor entitlement. On
+Windows the same list holds the machine checks, the WHP support files, the
+guest init and free disk space. Every failed check prints its fix and the
+exact command when there is one. A new **Installations** block lists the
+`nanosb` command's version and the desktop app's runtime version (if
+installed), with a warning when either is too old to share data.
+
 Exits non-zero when a required check fails, so it can be wired into CI. Use
-`--format json` for machine-readable output. See
+`--format json` for machine-readable output: it adds `checks` (`id`, `name`,
+`status` ok/warn/fail, `message`, `fix`, `command`) and `installations`
+(`cli`, `desktop`, `warnings`); the earlier `ok`, `errors` and `warnings` keys
+are unchanged. See
 [Doctor Command](../troubleshooting/doctor-command.md).
 
 ## nanosb capacity
@@ -267,12 +315,14 @@ Use `--format json` for machine-readable output. See
 Clean up stale project clones and list `nanosb` branches.
 
 ```bash
-nanosb cleanup [--project <path>] [--dry-run]
+nanosb cleanup [--project <path>] [--clone <path> [--no-limits]] [--dry-run]
 ```
 
 | Flag | Description |
 |---|---|
 | `--project <path>` | Project directory (defaults to the current directory) |
+| `--clone <path>` | Only this clone, for example one kept because its work could not be saved; with `--project` it is found even after the project was moved |
+| `--no-limits` | With `--clone`: save it however large it is and however long that takes |
 | `--dry-run` | Show what would be cleaned without removing anything |
 
 ## nanosb sessions
@@ -330,6 +380,31 @@ nanosb gc [--dry-run]
 | Flag | Description |
 |---|---|
 | `--dry-run` | Show what would be removed without deleting anything |
+
+`nanosb gc`, the TUI's `/gc` and the desktop app's `/gc` share one fail-safe
+liveness rule: a sandbox dir is removed only when its supervisor is proven
+gone, and never while its `control.sock` answers. That is one of:
+
+- **stopped**: a parseable `state.json` in a terminal state (`stopped` /
+  `error`), and either no `control.sock` file or one that, like the dir, has
+  not changed for 10 minutes;
+- **crashed**: a parseable `state.json` still in `starting` / `running`, the
+  dir (and any `control.sock` file) unchanged for 10 minutes, and the
+  supervisor provably gone: it started before the host's last boot, or its
+  `supervisor_pid` no longer exists;
+- **never started**: no `state.json`, no `control.sock` file, no recent
+  admission marker, and the dir unchanged for 10 minutes (a create that
+  failed).
+
+Anything else is kept: an unreadable or unparseable `state.json`, a
+non-terminal state whose PID still exists, a dir younger than 10 minutes.
+`nanosb gc` also skips clone cleanup while any sandbox dir may be live by this
+rule, reports each dir it cannot remove and exits non-zero; remove a kept dir
+you know is dead explicitly with `nanosb rm <name>` (it refuses while the
+control socket answers or the owner PID is alive; `-f` stops it first). Leftover project clones are saved
+before they are removed (see
+[Project clones](./tui-mode.md#project-clones)); clones the desktop app's
+panes hold are skipped.
 
 ## nanosb supervise
 
