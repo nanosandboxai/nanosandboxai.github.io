@@ -64,7 +64,7 @@ Each named MCP server entry supports:
 | `headers` | `map` | `http`, `sse` | HTTP headers sent with every request, e.g. `Authorization` |
 | `enabled` | `boolean` | all | Whether this server is enabled (default: `true`). A disabled server is left out of every agent's config. |
 
-`sandbox.yml` is rejected when the fields don't fit the type: a `stdio` server needs `command` and takes no `url` or `headers`; an `http` or `sse` server needs `url` and takes no `command`, `args`, or `env`.
+`sandbox.yml` is rejected when the fields don't fit the type: a `stdio` server needs `command` and takes no `url` or `headers`; an `http` or `sse` server needs `url` and takes no `command`, `args`, or `env`. An unknown or misspelled field in a server entry is rejected too.
 
 ### Remote Servers
 
@@ -121,7 +121,7 @@ mcp:
       GITHUB_TOKEN: "${GITHUB_TOKEN}"
 ```
 
-Variables from the sandbox's `env_file` count as set. If a variable is **not** set on the host, the reference is left as written (`${GITHUB_TOKEN}`), so an agent that expands variables itself can still fill it in from the sandbox's environment.
+Variables from the `env_file` (in `defaults` or the sandbox) count as set. The `url` must start with `https://` or `http://` as written (it is checked before substitution), so `${VAR}` can fill in a part after the scheme, such as a path or query value, but not the whole URL. If a variable is **not** set on the host, the reference is left as written (`${GITHUB_TOKEN}`), so an agent that expands variables itself can still fill it in from the sandbox's environment.
 
 > A filled-in value is written into the agent's config file inside the sandbox in plain text. nanosb logs a warning when an MCP value looks like a secret.
 
@@ -234,6 +234,12 @@ You define a server once and every agent that supports MCP gets it in its own fo
 To change servers, edit `sandbox.yml`, run `nanosb apply`, then `/reconnect` so
 the agent reloads its config. MCP config is generated host-side on every launch,
 so it survives sandbox restarts and redeploys.
+
+## MCP Servers in the Desktop App
+
+[Nanosandbox Desktop](../desktop/index.md) adds an **MCP servers** store on top of `sandbox.yml`: you add servers once (from the official MCP registry, by hand, or imported from an existing `.mcp.json`, `claude_desktop_config.json`, Cursor `mcp.json` or Codex `config.toml`), make some of them defaults, and pick them per sandbox. **Apply** changes only the MCP part of the agent's config file, and a running sandbox is offered a restart so the agent loads the change. Servers set by `sandbox.yml` show read-only beside the store's. The same agent limits apply: Aider and the `oh-my-*` agents get no MCP servers, and Codex, Goose and OpenCode skip SSE servers.
+
+Remote servers that sign in with OAuth (Linear, Sentry, Notion, …) are signed in **once, in the app**: **Connect** opens the server's sign-in page in your browser, and every sandbox's agent then reaches the server through the app's local proxy, so no token is stored in a sandbox. This works only while the app is open and for sandboxes that use `gvproxy` networking; a server that does not let apps register themselves needs your own OAuth app or a token header. See [MCP servers](../desktop/usage.md#mcp-servers) and [Signing in to MCP servers](../desktop/usage.md#signing-in-to-mcp-servers) in the desktop guide.
 
 ## Troubleshooting
 
